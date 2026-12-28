@@ -12,7 +12,7 @@
 
 | Этап | Файл | Статус | Проверка в Xeno |
 |---|---|---|---|
-| 0. Bootstrap | [`stages/00_bootstrap.md`](stages/00_bootstrap.md) | завершён (сборка + пуш) | **ждёт** — открыть `Start.lua` в Xeno и увидеть окно «SKX Hub» |
+| 0. Bootstrap | [`stages/00_bootstrap.md`](stages/00_bootstrap.md) | завершён (сборка + пуш) | **OK** — окно «SKX Hub» с вкладкой Home открылось |
 | 1. Ядро + диагностика | — | не начат | — |
 | 2. UI-каркас (RU/EN, конфиги, темы) | — | не начат | — |
 | 3. Движение и бой | — | не начат | — |
@@ -23,12 +23,14 @@
 
 ## Что подтверждено в игре
 
-- Пока ничего: этап 0 собран и проверен только `luau-compile`, в Xeno ещё не запускался.
+- `[VERIFIED: 2026-12-28, Xeno]` Этап 0: `Start.lua` запускается в Xeno, открывается окно WindUI «SKX Hub» с одной вкладкой `Home` (Build/Session).
+- Локально (не игра): все 11 старых вкладок Xeno перенесены в новый Xeno v1.4.0 и синхронизированы в `Tabs\`.
 
 ## Не подтверждено (всё `[UNVERIFIED]`)
 
 - Вся карта игры в [`recon/game_map.md`](recon/game_map.md): пути `CommF_`, `Remotes.Redeem`, `ReplicatedStorage.Quests`, `Modules.Net`, `workspace.Enemies/NPCs/_WorldOrigin`, `player.Data`, `PlayerGui.Main.Quest` и т.д.
-- Работа `Start.lua` и `lib/WindUI.lua` в Xeno (загрузка по SHA, открытие окна, `Window:Destroy()` при перезапуске).
+- Повторный запуск `Start.lua` в Xeno и `Window:Destroy()` (защита от двух окон) — не проверялись.
+- Точные строки консоли Xeno при загрузке этапа 0 — не сверялись.
 - Список функций экзекьютора в Xeno (`Drawing`, `getconnections`, `writefile`, `setfpscap`, …).
 
 ## Следующий шаг
