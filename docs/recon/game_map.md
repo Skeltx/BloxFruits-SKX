@@ -108,8 +108,21 @@ Quests = {
 - **Bring mobs (Q)**: для мобов с `isnetworkowner(root)` лерпить `HumanoidRootPart.CFrame` к точке притяжения
   в `RunService.Heartbeat`; в K — `mr.CFrame = target.CFrame` + `sethiddenproperty(player, "SimulationRadius", math.huge)`. `[UNVERIFIED]`
 - **Удержание у моба (K)**: `root.CFrame = mr.CFrame * CFrame.new(0, HoverHeight, 0) * CFrame.Angles(math.rad(-90), 0, 0)`. `[UNVERIFIED]`
-- **Реализация этапа 3 (`src/45_combat.lua`)**: сканирование `workspace.Enemies` (модель с `Humanoid` `Health > 0` и `HumanoidRootPart`/`PrimaryPart`), `CFrame.lookAt` к цели, `Humanoid:EquipTool(tool)` + `Tool:Activate()`. Hitter/`Modules.Net` не используется. Статус в игре — `[UNVERIFIED]`.
-- **Реализация этапа 3, ревизия 2 (`src/40_movement.lua`, `src/42_flygui.lua`)**: Fly GUI — собственный `ScreenGui` `SKXFlyGui` (в `gethui()`/`CoreGui`/`PlayerGui`), не WindUI; панель в стиле Universal Fly Gui V3: `UP`/`DOWN`, `+`/`−` (множитель 1–50), `FLY`, свернуть/закрыть, drag. Полёт — механика V3: `PlatformStand = true`, все состояния `Humanoid` выключены, `Animate.Disabled = true`, треки анимаций на паузе, `BodyGyro` + `BodyVelocity` на `Torso` (R6) / `UpperTorso` (R15), каждый `Heartbeat` — `Character:TranslateBy(Humanoid.MoveDirection)` × множитель (tpwalk), `BodyGyro.CFrame` по камере; `UP`/`DOWN` — сдвиг `RootPart` по Y на 30 студ/с, пока кнопка зажата. При выключении состояния/анимации/`PlatformStand` восстанавливаются; при респавне риг пересоздаётся. WalkSpeed/JumpPower в UI вкладки «Движение» (тумблеры + слайдеры), применяются каждый кадр (`RenderStepped` + `Heartbeat`). Всё это — `[UNVERIFIED]` до проверки в Xeno.
+- **Реализация этапа 3 (`src/45_combat.lua`)**: сканирование `workspace.Enemies` (модель с `Humanoid` `Health > 0` и `HumanoidRootPart`/`PrimaryPart`), `CFrame.lookAt` к цели, `Humanoid:EquipTool(tool)` + `Tool:Activate()`. Hitter/`Modules.Net` не используется. Подтверждено в Xeno: `[VERIFIED: 2026-12-28, Xeno]` (пользователь подтвердил этап 3 в целом). В этапе 4 добавлен экспорт `SKX.Combat.AttackTool`.
+- **Реализация этапа 3, ревизия 2 (`src/40_movement.lua`, `src/42_flygui.lua`)**: Fly GUI — собственный `ScreenGui` `SKXFlyGui` (в `gethui()`/`CoreGui`/`PlayerGui`), не WindUI; панель в стиле Universal Fly Gui V3: `UP`/`DOWN`, `+`/`−` (множитель 1–50), `FLY`, свернуть/закрыть, drag. Полёт — механика V3: `PlatformStand = true`, все состояния `Humanoid` выключены, `Animate.Disabled = true`, треки анимаций на паузе, `BodyGyro` + `BodyVelocity` на `Torso` (R6) / `UpperTorso` (R15), каждый `Heartbeat` — `Character:TranslateBy(Humanoid.MoveDirection)` × множитель (tpwalk), `BodyGyro.CFrame` по камере; `UP`/`DOWN` — сдвиг `RootPart` по Y на 30 студ/с, пока кнопка зажата. При выключении состояния/анимации/`PlatformStand` восстанавливаются; при респавне риг пересоздаётся. WalkSpeed/JumpPower в UI вкладки «Движение» (тумблеры + слайдеры), применяются каждый кадр (`RenderStepped` + `Heartbeat`). Подтверждено в Xeno: `[VERIFIED: 2026-12-28, Xeno]` (этап 3, ревизия 2, подтверждён пользователем общей формулировкой).
+
+## Auto Farm (этап 4, `src/44_farm.lua`) — `[UNVERIFIED]` в Xeno
+
+- **Выбор квеста**: `ReplicatedStorage.Quests` (`require`), все 51 квест / 118 стадий; стадия подходит при `LevelReq <= Level`; исключены `BartiloQuest`, `CitizenQuest`, `MarineQuest` (Trainees); приоритет — квест, чьи мобы есть в `workspace._WorldOrigin.EnemySpawns` текущего места, затем выше `LevelReq`/стадия. Прогресс убийств считается локально по `Kills[Task.Mob]`, имя моба сопоставляется с `Task` по префиксу + границе слова (`The ` нормализуется).
+- **Цикл**: при смене квеста — твин к точке спавна (`EnemySpawns`) и к найденному NPC в `workspace.NPCs` (имя содержит `quest`/`giver` или имя моба), `AbandonQuest`, затем `StartQuest(quest, stage)`; после выполнения всех `Task` — повторный `StartQuest` и сброс счётчиков. Поиск моба в `workspace.Enemies`; если мобов нет — твин к точке спавна; если 15 с нет убийств — повторный `StartQuest`.
+- **Подлёт/удержание**: `BodyVelocity` (`SKX_FarmFloat`, Velocity=0, MaxForce=1e9) + `TweenService` (скорость 100–500, дефолт 280, шаг 10); над мобом `root.CFrame = CFrame.new(mobPos + (0, hover, 0)) * CFrame.Angles(-pi/2, 0, 0)` (высота 0–15, дефолт 5); атака `SKX.Combat.PickTool()` + `SKX.Combat.AttackTool(tool, hum)` каждые ~0.15 с, без `VirtualUser` (клики не попадают по WindUI).
+- **Авто-статы**: `CommF_ AddPoint(stat, points)` раз в секунду; список статов `Melee`, `Defense`, `Sword`, `Gun`, `Blox Fruit`, `Demon Fruit` (какой фруктовый ключ ждёт игра — покажет `Data.Stats` в дампе).
+- **Авто-абилки**: `CommF_ BuyHaki` для `Geppo` (10k), `Buso` (25k), `Soru` (100k), проверка списания `Beli`, повтор через 20 с; `Ken` не покупается.
+- **Авто-команда**: клик по `PlayerGui.Main.ChooseTeam.Container.<Team>.Frame.ViewportFrame.TextButton` через `getconnections`, фолбэк `CommF_ SetTeam`; условие `player.Neutral ~= false`.
+- **Авто-коды**: 17 2x EXP кодов через `Remotes.Redeem:InvokeServer(code)`, один раз за сессию с уровня 20, стат-ресетные коды не отправляются.
+- **`QuestUpdate`**: `Remotes.QuestUpdate.OnClientEvent` только логируется (консоль + дамп) — нужно подтвердить, приходит ли событие при `StartQuest`/прогрессе.
+- **Дамп `SKX_diag_farm.txt`**: игрок/`Data.Stats`/персонаж/оружие, выбранный квест/счётчики/статус, `workspace.Enemies` (до 10), все `EnemySpawns` (до 260) + уникальные имена, `workspace.NPCs` и `_WorldOrigin.Locations`, `PlayerGui.HUDRoot`, quest-подобные объекты `PlayerGui`, последние 14 вызовов `CommF_`/`Redeem`, последние 8 событий `QuestUpdate`.
+
 ## Движение и утилиты
 
 - **Tween (Q)**: `RunService.PostSimulation` + `Humanoid.PlatformStand = true` + запись `RootPart.CFrame`
@@ -117,11 +130,11 @@ Quests = {
 - **Anti-AFK (K)**: `player.Idled` → `VirtualUser:CaptureController(); VirtualUser:ClickButton2(Vector2.new())`. `[UNVERIFIED]`
 - **FPS/рендер (K)**: `RunService:Set3dRenderingEnabled(false)`, `setfpscap(n)`, `settings().Rendering.QualityLevel = Enum.QualityLevel.Level01`, `Lighting.GlobalShadows = false`. `[UNVERIFIED]`
 - **Rejoin (K)**: `TeleportService:Teleport(game.PlaceId, player)` после `ErrorPrompt` или вручную. `[UNVERIFIED]`
-- **Выбор команды (K)**: `getconnections(ChooseTeam.Container[<Team>].Frame.ViewportFrame.TextButton.MouseButton1Click)`. `[UNVERIFIED]`
+- **Выбор команды (K)**: `getconnections(ChooseTeam.Container[<Team>].Frame.ViewportFrame.TextButton.MouseButton1Click)`. В этапе 4 используется с фолбэком `CommF_ SetTeam`. `[UNVERIFIED]` (в реализации этапа 4).
 
 ## Коды и данные
 
-Данные-фолбэки (будем бандлить на этапе 4–5, пометка `[UNVERIFIED]`, источник в NOTICE):
+Данные-фолбэки (этап 4 использует только 17 кодов 2x EXP из `codes.json`; остальное — на этапе 5, пометка `[UNVERIFIED]`, источник в NOTICE):
 - `codes.json` — `exp2x` (18 кодов), `statReset` (не трогать), `joke`, `disputed`; `redeemAtLevel = 20`, `burnInSeas = {1,2}`.
 - `fruits.json` — 42 фрукта: `{ name, type, rarity, beli, robux, internal }`.
 - `quests.json` — по морям, но устарел (см. references.md).
@@ -129,11 +142,11 @@ Quests = {
 
 ## Что ещё нужно подтвердить (после этапа 1)
 
-1. Модель заспавненного моба в `workspace.Enemies` (сейчас папка пустая в стартовой зоне): путь к `Humanoid`/`HumanoidRootPart`, имя, здоровье, владелец сети.
-2. Где в современном UI хранится активный квест (вместо отсутствующего `PlayerGui.Main.Quest`) — `HUDRoot`/`HUDTopbarRoot`/`BottomHUDList`/`TopHUDList` или через `CommF_`/`QuestUpdate`.
-3. Полный список детей `workspace.Map` (13) и `Remotes` (114, в дампе только первые 100) + проверка аргументов `CommF_:InvokeServer` (`StartQuest`, `AddPoint`, `BuyHaki`, `GetFruits`, `TravelDressrosa` и т.д.).
+1. Модель заспавненного моба в `workspace.Enemies` (сейчас папка пустая в стартовой зоне): путь к `Humanoid`/`HumanoidRootPart`, имя, здоровье, владелец сети. Дамп `SKX_diag_farm.txt` выгружает мобов/спавны после запуска фарма.
+2. Где в современном UI хранится активный квест (вместо отсутствующего `PlayerGui.Main.Quest`) — `HUDRoot`/`HUDTopbarRoot`/`BottomHUDList`/`TopHUDList` или через `CommF_`/`QuestUpdate`; `SKX_diag_farm.txt` выгружает `HUDRoot` и quest-подобные объекты.
+3. Полный список детей `workspace.Map` (13) и `Remotes` (114, в дампе только первые 100) + проверка аргументов `CommF_:InvokeServer` (`StartQuest`, `AbandonQuest`, `AddPoint`, `BuyHaki`, `SetTeam`, `GetFruits`, `TravelDressrosa` и т.д.); в этапе 4 ответы вызовов пишутся в лог и `SKX_diag_farm.txt`.
 4. Рабочая альтернатива `Modules.Net` (напрямую `require` падает) — нужна для Hitter/RegisterAttack/RegisterHit, если понадобится fast attack.
-5. `player.Data.Stats` (папка — выгрузить дочерние значения) и `player.Data.Stars`/`FruitShards`.
+5. `player.Data.Stats` (папка — выгрузить дочерние значения; дамп фарма уже выгружает детей/значения) и `player.Data.Stars`/`FruitShards`.
 6. Точки появления фруктов (`workspace.Fruit1`, `_WorldOrigin.FruitSpawns`) и структура `FruitShopAndDealer` для Fruit Sniper.
-7. `Workspace._WorldOrigin.Locations`, `PlayerSpawns`, `BoatSpawns` для телепортов.
+7. `Workspace._WorldOrigin.Locations`, `PlayerSpawns`, `BoatSpawns` для телепортов (дамп фарма выгружает `Locations` и `workspace.NPCs` после загрузки острова).
 8. Поведение `Window:Destroy()` при повторном запуске (два окна / старый экземпляр).

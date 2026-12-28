@@ -7,7 +7,7 @@
     drag by the header. Mechanics are in 40_movement.lua: WASD = tpwalk with
     speed multiplier (1..50), FLY toggles flight, UP/DOWN move vertically while
     held, close hides the panel (reopen from Movement tab -> "Open Fly GUI").
-    Status: built, syntax OK, waiting for Xeno verification ([UNVERIFIED]).
+    Status: verified in Xeno 2026-12-28 ([VERIFIED: 2026-12-28, Xeno]).
 ]]
 
 local FlyGui = {

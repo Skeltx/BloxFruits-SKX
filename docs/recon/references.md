@@ -137,6 +137,20 @@ raw / zip.
 - **Как используем**: только идеи и механика; код SKX Hub (`src/40_movement.lua`, `src/42_flygui.lua`) написан самостоятельно. Панель переоформлена в тёмную «стеклянную» карточку 236 px с сохранением набора элементов V3 (UP/DOWN, +/− множитель, FLY, свернуть/закрыть, drag); в заголовке добавлена статус-точка, множитель ограничен 50 для безопасности; `UP/DOWN` двигают персонажа вверх/вниз с фиксированной скоростью 30 студ/с (в оригинале ~1 студ за `wait()`); закрытие панели скрывает её, полёт продолжает работать, повторное открытие — кнопкой «Открыть Fly GUI» на вкладке «Движение».
 - **ScriptBlox API** (доступен без VPN из этой среды): `https://scriptblox.com/api/script/search?q=<query>&page=1` возвращает JSON, raw-скрипт — `https://scriptblox.com/raw/<slug>` (нужен `-H "User-Agent: Mozilla/5.0"`).
 
+
+## 4.2. Auto Farm (этап 4)
+
+- **Референс**: `Windows10DataCenter/universal-kaitun-lite` (`src/50_farm.lua`, `src/30_tasks.lua`, `src/20_safety_move.lua`, `src/10_core.lua`, `data/codes.json`) — только идеи, код `src/44_farm.lua` написан самостоятельно.
+- **Что взято как идея**:
+  - `StartQuest` вызывается рядом с квестодателем (`tweenTo(npc + (0, 3, 0))`), затем `CommF_:InvokeServer("StartQuest", quest, stage)`; после выполнения квест перезапускается (HUD исчезает → снова `StartQuest`), `AbandonQuest` — только если активен другой квест.
+  - Удержание над мобом: `root.CFrame = mr.CFrame * CFrame.new(0, HoverHeight, 0) * CFrame.Angles(math.rad(-90), 0, 0)`; атака `tool:Activate()` каждые ~0.12 с (в SKX — `SKX.Combat.AttackTool`, интервал ~0.15 с, без `VirtualUser`).
+  - Float/подлёт через `BodyVelocity` + `TweenService`; у референса `bv.P = 1e6` не переносим (в SKX `P` по умолчанию).
+  - `AddPoint` (стат, кол-во); комментарий референса к статам: `Melee Defense Sword Gun "Demon Fruit"` (в SKX в списке оба варианта `Blox Fruit` и `Demon Fruit` до подтверждения `Data.Stats`).
+  - `BuyHaki` (`Geppo`/`Buso`/`Soru`), `SetTeam` (фолбэк выбора команды), `Redeem` для кодов 2x EXP с уровня 20 (стат-ресетные коды не трогаем).
+  - `BringMobs` через `sethiddenproperty(player, "SimulationRadius", math.huge)` — в этапе 4 не реализован (идея на следующие итерации, `[UNVERIFIED]`).
+- **Данные `Quests`**: `ReplicatedStorage.Quests` — 51 квест / 118 стадий, стадии только `LevelReq`, `Name`, `Reward`, `Task` (+ редкие функции `MeetsRequirements`/`OnComplete`); координат NPC в модуле нет, а `quests.json` референса устарел для Sea 1 (не бандлим в этапе 4).
+- **Спавны**: `workspace._WorldOrigin.EnemySpawns` — 168 `Part`-точек с именами вида `Bandit [Lv. 5]`, `Prisoner [Lv. 190]`, `Fishman Lord [Lv. 425] [Boss]`; в дампе мира (этап 1) в стартовой зоне `workspace.Enemies` пуст, `workspace.NPCs` — 7 event-NPC.
+
 ## 5. Лицензии и атрибуция данных
 
 - WindUI / Icons — MIT (`lib/NOTICE.md`).

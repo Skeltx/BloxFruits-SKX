@@ -8,8 +8,8 @@
     Fragment 00_boot: services, lifecycle, logger, utils, scheduler, dump helpers.
 ]]
 
-local SKX_VERSION = "v0.4"
-local SKX_STAGE = 3
+local SKX_VERSION = "v0.5"
+local SKX_STAGE = 4
 local SKX_DUMP_PREFIX = "SKX_diag_"
 local SKX_PLACES = {
     [2753915549] = 1,
@@ -611,6 +611,78 @@ local SKX_STRINGS = {
         diag_yes = "да",
         diag_no = "нет",
         diag_write_missing = "writefile недоступен в этом экзекьюторе.",
+        farm_af_section_title = "Авто-фарм",
+        farm_tip_title = "Как работает",
+        farm_tip_desc = "Сам выбирает лучший квест по уровню (ReplicatedStorage.Quests), начинает его (CommF_ StartQuest), идёт к мобам из Workspace.Enemies, бьёт ближайшим оружием и после нужного числа убийств перезапускает квест, чтобы забрать награду. Если мобов нет — идёт к точке спавна (_WorldOrigin.EnemySpawns).",
+        farm_toggle = "Auto Farm",
+        farm_toggle_desc = "Вкл/выкл авто-фарм квестов. Оружие берётся автоматически (Sword > Melee > Blox Fruit > Gun).",
+        farm_speed_slider = "Скорость полёта к мобу",
+        farm_speed_slider_desc = "Скорость перемещения к мобу и точке спавна, студ/с.",
+        farm_hover_slider = "Высота над мобом",
+        farm_hover_slider_desc = "На сколько студов выше моба висит персонаж при атаке.",
+        farm_status_title = "Статус фарма",
+        farm_status_tpl = "Ур. %d | Квест: %s | Цель: %s | Мобы: %d | %s",
+        farm_status_none = "—",
+        farm_st_off = "выключен",
+        farm_st_wait_char = "ждём персонажа",
+        farm_st_no_quest = "нет подходящего квеста",
+        farm_st_abandon = "бросаем прошлый квест",
+        farm_st_starting = "начинаем квест %s (%s)",
+        farm_st_killing = "атакуем %s",
+        farm_st_claim = "квест выполнен, забираем награду",
+        farm_st_to_spawn = "мобов нет, идём к точке спавна: %s",
+        farm_st_to_giver = "идём к NPC квестодателя",
+        farm_st_no_spawn = "нет мобов и точек спавна для %s",
+        farm_st_wait_mobs = "ждём появления мобов: %s",
+        farm_st_no_tool = "нет оружия для атаки",
+        farm_st_error = "ошибка: %s",
+        farm_dump_btn = "Дамп фарма",
+        farm_dump_btn_desc = "Сохраняет SKX_diag_farm.txt: статы, мобов, спавны, HUD квеста, последние ответы CommF_.",
+        farm_dump_notify_title = "Дамп фарма",
+        farm_dump_ok = "Сохранено: %s (%d Б)",
+        farm_dump_fail = "Не удалось сохранить: %s",
+        farm_notify_title = "Авто-фарм",
+        farm_notify_on = "Авто-фарм включён",
+        farm_notify_off = "Авто-фарм выключен",
+        farm_yes = "да",
+        farm_no = "нет",
+        farm_stats_section_title = "Авто-статы",
+        farm_stats_toggle = "Авто-статы",
+        farm_stats_toggle_desc = "Каждую секунду вкладывает все свободные очки в выбранный стат (CommF_ AddPoint).",
+        farm_stats_dropdown = "Стат",
+        farm_stats_dropdown_desc = "Куда вкладывать очки. Название стата уходит в AddPoint как есть.",
+        farm_stats_status_title = "Статус статов",
+        farm_stats_status_tpl = "Очки: %d | Стат: %s | Вложено за сессию: %d",
+        farm_abil_section_title = "Авто-абилки (Haki)",
+        farm_abil_tip_title = "Покупка Haki",
+        farm_abil_tip_desc = "Покупает Haki через CommF_ BuyHaki, когда хватает бели (проверка каждые 2 с). Ken (Instinct) не покупается — нужно вручную пройти Saber puzzle.",
+        farm_abil_geppo = "Geppo (воздушный прыжок)",
+        farm_abil_geppo_desc = "Купить за 10 000 бели (BuyHaki Geppo).",
+        farm_abil_buso = "Buso (аура)",
+        farm_abil_buso_desc = "Купить за 25 000 бели (BuyHaki Buso).",
+        farm_abil_soru = "Soru (рывок)",
+        farm_abil_soru_desc = "Купить за 100 000 бели (BuyHaki Soru).",
+        farm_abil_status_title = "Статус абилок",
+        farm_abil_status_tpl = "Бели: %d | Geppo: %s | Buso: %s | Soru: %s",
+        farm_abil_bought = "куплено",
+        farm_abil_waiting = "ждём бели",
+        farm_abil_off = "выкл",
+        farm_team_section_title = "Авто-команда",
+        farm_team_toggle = "Выбрать команду",
+        farm_team_toggle_desc = "Если команда не выбрана (Neutral) — нажимает кнопку Pirates/Marines в окне выбора (fallback CommF_ SetTeam).",
+        farm_team_dropdown = "Команда",
+        farm_team_dropdown_desc = "Какую команду выбрать.",
+        farm_team_pirates = "Пираты",
+        farm_team_marines = "Моряки",
+        farm_team_status_title = "Статус команды",
+        farm_team_status_tpl = "Выбор: %s | Neutral: %s",
+        farm_codes_section_title = "Авто-коды",
+        farm_codes_toggle = "Ввести коды 2x EXP",
+        farm_codes_toggle_desc = "Один раз за сессию отправляет список кодов (Remotes.Redeem) с 20-го уровня. Просроченные коды просто не срабатывают.",
+        farm_codes_status_title = "Статус кодов",
+        farm_codes_status_tpl = "Отправлено: %d / %d | Последний ответ: %s",
+        farm_codes_wait_level = "Ждём %d+ уровень",
+        farm_codes_done = "все коды отправлены",
     },
     en = {
         window_title = "SKX Hub",
@@ -743,6 +815,78 @@ local SKX_STRINGS = {
         diag_yes = "yes",
         diag_no = "no",
         diag_write_missing = "writefile is not available in this executor.",
+        farm_af_section_title = "Auto Farm",
+        farm_tip_title = "How it works",
+        farm_tip_desc = "Picks the best quest for your level (ReplicatedStorage.Quests), starts it (CommF_ StartQuest), walks to quest mobs in Workspace.Enemies, attacks with the best weapon and restarts the quest after the required kills to claim the reward. If no mobs are around, it moves to a spawn point (_WorldOrigin.EnemySpawns).",
+        farm_toggle = "Auto Farm",
+        farm_toggle_desc = "Toggles quest auto farm. The weapon is picked automatically (Sword > Melee > Blox Fruit > Gun).",
+        farm_speed_slider = "Travel speed to mob",
+        farm_speed_slider_desc = "Speed of moving to a mob or a spawn point, studs/s.",
+        farm_hover_slider = "Hover height above mob",
+        farm_hover_slider_desc = "How many studs above the mob the character hovers while attacking.",
+        farm_status_title = "Farm status",
+        farm_status_tpl = "Lv. %d | Quest: %s | Goal: %s | Mobs: %d | %s",
+        farm_status_none = "—",
+        farm_st_off = "off",
+        farm_st_wait_char = "waiting for character",
+        farm_st_no_quest = "no suitable quest",
+        farm_st_abandon = "abandoning previous quest",
+        farm_st_starting = "starting quest %s (%s)",
+        farm_st_killing = "attacking %s",
+        farm_st_claim = "quest complete, claiming reward",
+        farm_st_to_spawn = "no mobs, moving to spawn point: %s",
+        farm_st_to_giver = "moving to the quest giver NPC",
+        farm_st_no_spawn = "no mobs and no spawn points for %s",
+        farm_st_wait_mobs = "waiting for mobs to spawn: %s",
+        farm_st_no_tool = "no weapon to attack",
+        farm_st_error = "error: %s",
+        farm_dump_btn = "Farm dump",
+        farm_dump_btn_desc = "Saves SKX_diag_farm.txt: stats, mobs, spawns, quest HUD, last CommF_ replies.",
+        farm_dump_notify_title = "Farm dump",
+        farm_dump_ok = "Saved: %s (%d B)",
+        farm_dump_fail = "Save failed: %s",
+        farm_notify_title = "Auto Farm",
+        farm_notify_on = "Auto Farm enabled",
+        farm_notify_off = "Auto Farm disabled",
+        farm_yes = "yes",
+        farm_no = "no",
+        farm_stats_section_title = "Auto Stats",
+        farm_stats_toggle = "Auto Stats",
+        farm_stats_toggle_desc = "Spends all free points on the selected stat every second (CommF_ AddPoint).",
+        farm_stats_dropdown = "Stat",
+        farm_stats_dropdown_desc = "Where to spend points. The stat name is sent to AddPoint as is.",
+        farm_stats_status_title = "Stats status",
+        farm_stats_status_tpl = "Points: %d | Stat: %s | Added this session: %d",
+        farm_abil_section_title = "Auto Abilities (Haki)",
+        farm_abil_tip_title = "Haki purchase",
+        farm_abil_tip_desc = "Buys Haki via CommF_ BuyHaki when there is enough Beli (checked every 2 s). Ken (Instinct) is not bought — the Saber puzzle must be done manually.",
+        farm_abil_geppo = "Geppo (Air Jump)",
+        farm_abil_geppo_desc = "Buy for 10,000 Beli (BuyHaki Geppo).",
+        farm_abil_buso = "Buso (Aura)",
+        farm_abil_buso_desc = "Buy for 25,000 Beli (BuyHaki Buso).",
+        farm_abil_soru = "Soru (Flash Step)",
+        farm_abil_soru_desc = "Buy for 100,000 Beli (BuyHaki Soru).",
+        farm_abil_status_title = "Abilities status",
+        farm_abil_status_tpl = "Beli: %d | Geppo: %s | Buso: %s | Soru: %s",
+        farm_abil_bought = "bought",
+        farm_abil_waiting = "waiting for Beli",
+        farm_abil_off = "off",
+        farm_team_section_title = "Auto Team",
+        farm_team_toggle = "Choose team",
+        farm_team_toggle_desc = "If no team is chosen yet (Neutral) — clicks the Pirates/Marines button in the choose-team screen (fallback CommF_ SetTeam).",
+        farm_team_dropdown = "Team",
+        farm_team_dropdown_desc = "Which team to choose.",
+        farm_team_pirates = "Pirates",
+        farm_team_marines = "Marines",
+        farm_team_status_title = "Team status",
+        farm_team_status_tpl = "Choice: %s | Neutral: %s",
+        farm_codes_section_title = "Auto Codes",
+        farm_codes_toggle = "Redeem 2x EXP codes",
+        farm_codes_toggle_desc = "Sends the code list once per session (Remotes.Redeem) from level 20. Expired codes simply do nothing.",
+        farm_codes_status_title = "Codes status",
+        farm_codes_status_tpl = "Sent: %d / %d | Last reply: %s",
+        farm_codes_wait_level = "Waiting for level %d+",
+        farm_codes_done = "all codes sent",
     },
 }
 
@@ -1097,7 +1241,6 @@ local FeatureTabs = {
     {
         key = "farm",
         icon = "sprout",
-        descKey = "tab_farm_soon",
     },
     {
         key = "fruits",
@@ -2566,7 +2709,7 @@ end
       - Humanoid states disabled + PlatformStand + Animate disabled / tracks frozen;
       - UP/DOWN buttons move the character vertically while held.
     Fly panel UI lives in 42_flygui.lua.
-    Status: built, syntax OK, waiting for Xeno verification ([UNVERIFIED]).
+    Status: verified in Xeno 2026-12-28 ([VERIFIED: 2026-12-28, Xeno]).
 ]]
 
 local MoveState = {
@@ -3417,7 +3560,7 @@ end
     drag by the header. Mechanics are in 40_movement.lua: WASD = tpwalk with
     speed multiplier (1..50), FLY toggles flight, UP/DOWN move vertically while
     held, close hides the panel (reopen from Movement tab -> "Open Fly GUI").
-    Status: built, syntax OK, waiting for Xeno verification ([UNVERIFIED]).
+    Status: verified in Xeno 2026-12-28 ([VERIFIED: 2026-12-28, Xeno]).
 ]]
 
 local FlyGui = {
@@ -4082,13 +4225,1783 @@ SKXOnUnload(function()
     FlyGui.Ready = false
 end)
 
+-- ==================== 44_farm.lua ====================
+--[[
+    Fragment 44_farm: Auto Farm + farm utilities for Blox Fruits.
+    - quest selection from ReplicatedStorage.Quests (LevelReq <= player level,
+      skips side quests, prefers a quest with mobs/spawns in the current place)
+    - CommF_:InvokeServer("StartQuest" / "AbandonQuest" / "AddPoint" / "BuyHaki" / "SetTeam")
+    - moves to quest mobs in workspace.Enemies (tween), attacks via SKX.Combat,
+      uses _WorldOrigin.EnemySpawns spots when no quest mobs are alive
+    - Auto Stats, Auto Haki (Geppo/Buso/Soru), Auto Team, Auto Codes (Remotes.Redeem)
+    - farm diagnostics dump (SKX_diag_farm.txt)
+    Status: built, syntax OK, waiting for Xeno verification ([UNVERIFIED]).
+    NOTE: combat primitives live in 45_combat.lua, which is concatenated after this
+    fragment; SkxFarm only touches env.SKX.Combat at runtime (after load).
+]]
+
+-- Stat names accepted by CommF_ AddPoint: [UNVERIFIED] which fruit key the game expects,
+-- so both "Blox Fruit" and "Demon Fruit" are offered.
+local FARM_STAT_FALLBACK = { "Melee", "Defense", "Sword", "Gun", "Blox Fruit", "Demon Fruit" }
+local FARM_ABILITY_LIST = {
+    { Id = "Geppo", Cost = 10000, TitleKey = "farm_abil_geppo", DescKey = "farm_abil_geppo_desc", Icon = "wind" },
+    { Id = "Buso", Cost = 25000, TitleKey = "farm_abil_buso", DescKey = "farm_abil_buso_desc", Icon = "flame" },
+    { Id = "Soru", Cost = 100000, TitleKey = "farm_abil_soru", DescKey = "farm_abil_soru_desc", Icon = "zap" },
+}
+-- Community 2x EXP codes (from universal-kaitun-lite data/codes.json, 2026-12-26, low trust:
+-- expired codes just fail silently). Stat-reset codes are NEVER redeemed.
+local FARM_EXP_CODES = {
+    "SUB2GAMERROBOT_EXP1", "EASTEREXP", "SUB2CAPTAINMAUI", "Enyu_is_Pro", "Starcodeheo",
+    "Sub2Fer999", "Magicbus", "JCWK", "kittgaming", "Bluxxy", "Axiore", "Sub2Daigrock",
+    "Sub2NoobMaster123", "StrawHatMaine", "TantaiGaming", "TheGreatAce", "Sub2OfficialNoobie",
+}
+local FARM_CODES_MIN_LEVEL = 20
+-- Side / tutorial quests that are in the Quests module but are not the main leveling chain.
+local FARM_EXCLUDED_QUESTS = {
+    BartiloQuest = true, -- side quest (Swan's Raid), requires manual prerequisites
+    CitizenQuest = true, -- side quest (Town Raid)
+    MarineQuest = true,  -- marine tutorial quest (Trainees); the Bandit quest is the usual first one
+}
+local FARM_FLOAT_NAME = "SKX_FarmFloat"
+
+local SkxFarm = {
+    State = {
+        Auto = false,
+        Speed = 280,
+        Hover = 5,
+        Entry = nil,
+        Kills = {},
+        Killed = 0,
+        MobsNear = 0,
+        StatusKey = "farm_st_off",
+        StatusArgs = {},
+        PickError = nil,
+        LastStartAt = 0,
+        LastStartResult = nil,
+        LastRemote = nil,
+        RemoteLog = {},
+        QuestEvents = {},
+        -- Auto Stats
+        AutoStats = false,
+        StatName = "Melee",
+        StatsAdded = 0,
+        StatsRetryAt = 0,
+        StatsBusy = false,
+        -- Auto Abilities
+        AbilityWanted = { Geppo = false, Buso = false, Soru = false },
+        AbilityBought = {},
+        AbilityNextTry = {},
+        AbilitiesBusy = false,
+        -- Auto Team
+        AutoTeam = false,
+        TeamChoice = "Pirates",
+        TeamNextTry = 0,
+        TeamBusy = false,
+        TeamLastResult = nil,
+        -- Auto Codes
+        AutoCodes = false,
+        CodesRunning = false,
+        CodesSent = {},
+        CodesCount = 0,
+        CodesLastReply = nil,
+    },
+    UI = {},
+}
+
+------------------------------------------------------------------------
+-- Player / Data helpers
+------------------------------------------------------------------------
+function SkxFarm.GetCharacter()
+    local combat = env.SKX and env.SKX.Combat
+    if combat and type(combat.GetCharacter) == "function" then
+        local c, h, r = combat.GetCharacter()
+        if c and h and r then
+            return c, h, r
+        end
+    end
+    local char = LP and LP.Character
+    if not char then
+        return nil, nil, nil
+    end
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    local root = char:FindFirstChild("HumanoidRootPart")
+    if hum and root then
+        return char, hum, root
+    end
+    return char, hum, root
+end
+
+function SkxFarm.DataValue(name, default)
+    local ok, v = pcall(function()
+        local data = LP and LP:FindFirstChild("Data")
+        local inst = data and data:FindFirstChild(name)
+        if inst and inst:IsA("ValueBase") then
+            return inst.Value
+        end
+        return nil
+    end)
+    if ok and v ~= nil then
+        return v
+    end
+    return default
+end
+
+function SkxFarm.Level()
+    return tonumber(SkxFarm.DataValue("Level", 1)) or 1
+end
+
+function SkxFarm.Points()
+    return tonumber(SkxFarm.DataValue("Points", 0)) or 0
+end
+
+function SkxFarm.Beli()
+    return tonumber(SkxFarm.DataValue("Beli", 0)) or 0
+end
+
+function SkxFarm.Neutral()
+    local ok, v = pcall(function()
+        return LP and LP.Neutral
+    end)
+    if ok then
+        return v
+    end
+    return nil
+end
+
+function SkxFarm.TeamName()
+    local ok, v = pcall(function()
+        return LP and LP.Team and LP.Team.Name
+    end)
+    if ok and type(v) == "string" then
+        return v
+    end
+    return "?"
+end
+
+------------------------------------------------------------------------
+-- CommF_ remote
+------------------------------------------------------------------------
+function SkxFarm.CommF()
+    local ok, inst = pcall(function()
+        local remotes = RS:FindFirstChild("Remotes")
+        return remotes and remotes:FindFirstChild("CommF_")
+    end)
+    if ok and inst then
+        return inst
+    end
+    return nil
+end
+
+function SkxFarm.LogRemote(callText, resultText)
+    local st = SkxFarm.State
+    local resultStr = tostring(resultText)
+    st.LastRemote = { call = callText, result = resultStr, at = os.clock() }
+    st.RemoteLog[#st.RemoteLog + 1] = ("%s -> %s"):format(callText, resultStr)
+    if #st.RemoteLog > 14 then
+        table.remove(st.RemoteLog, 1)
+    end
+end
+
+function SkxFarm.Invoke(label, ...)
+    local args = { ... }
+    local rf = SkxFarm.CommF()
+    local argParts = {}
+    for i = 1, #args do
+        argParts[i] = tostring(args[i])
+    end
+    local callText = tostring(label) .. (#argParts > 0 and (" " .. table.concat(argParts, " ")) or "")
+    if not rf then
+        SkxFarm.LogRemote(callText, "no CommF_ remote")
+        log("farm: CommF_ missing for " .. tostring(label))
+        return false, "no_commf"
+    end
+    local ok, res = pcall(function()
+        return rf:InvokeServer(table.unpack(args))
+    end)
+    local resultStr = ok and tostring(res) or ("error: " .. tostring(res))
+    SkxFarm.LogRemote(callText, resultStr)
+    if ok then
+        log(("farm: CommF_ %s -> %s"):format(callText, resultStr))
+    else
+        log(("farm: CommF_ %s error: %s"):format(callText, tostring(res)))
+    end
+    return ok, res
+end
+
+------------------------------------------------------------------------
+-- Quest data
+------------------------------------------------------------------------
+function SkxFarm.LoadQuests()
+    if SkxFarm.QuestCache then
+        return SkxFarm.QuestCache
+    end
+    local questsInst = RS:FindFirstChild("Quests")
+    if not questsInst then
+        return nil, "no_quests_module"
+    end
+    local ok, data = pcall(require, questsInst)
+    if not ok or type(data) ~= "table" then
+        log("farm: require(Quests) failed: " .. tostring(data))
+        return nil, "quests_require_failed"
+    end
+    local list = {}
+    for questName, stages in pairs(data) do
+        if type(questName) == "string" and type(stages) == "table" then
+            for stageIndex, stage in pairs(stages) do
+                if type(stage) == "table" and tonumber(stage.LevelReq) ~= nil and type(stage.Task) == "table" then
+                    local tasks = {}
+                    for mob, cnt in pairs(stage.Task) do
+                        if type(mob) == "string" and tonumber(cnt) then
+                            tasks[#tasks + 1] = { Mob = mob, Count = tonumber(cnt) }
+                        end
+                    end
+                    table.sort(tasks, function(a, b)
+                        return a.Mob < b.Mob
+                    end)
+                    if #tasks > 0 then
+                        list[#list + 1] = {
+                            Quest = questName,
+                            Stage = tonumber(stageIndex) or 1,
+                            LevelReq = tonumber(stage.LevelReq) or 0,
+                            Name = tostring(stage.Name or questName),
+                            Tasks = tasks,
+                            Primary = tasks[1].Mob,
+                            Excluded = FARM_EXCLUDED_QUESTS[questName] == true,
+                            Order = tostring(questName) .. "#" .. tostring(stageIndex),
+                        }
+                    end
+                end
+            end
+        end
+    end
+    -- Ascending preference: higher LevelReq first, excluded quests last,
+    -- higher stage first, then deterministic order.
+    table.sort(list, function(a, b)
+        if a.LevelReq ~= b.LevelReq then
+            return a.LevelReq < b.LevelReq
+        end
+        if a.Excluded ~= b.Excluded then
+            return a.Excluded
+        end
+        if a.Stage ~= b.Stage then
+            return a.Stage < b.Stage
+        end
+        return a.Order < b.Order
+    end)
+    SkxFarm.QuestCache = list
+    log(("farm: quests loaded, stages=%d"):format(#list))
+    return list
+end
+
+function SkxFarm.NameMatches(instName, taskName)
+    if type(instName) ~= "string" or type(taskName) ~= "string" or taskName == "" then
+        return false
+    end
+    if instName == taskName then
+        return true
+    end
+    local variants = { taskName }
+    if taskName:sub(1, 4) == "The " then
+        variants[#variants + 1] = taskName:sub(5)
+    end
+    local checkName = instName
+    if checkName:sub(1, 4) == "The " then
+        checkName = checkName:sub(5)
+    end
+    for _, v in ipairs(variants) do
+        if checkName:sub(1, #v) == v then
+            local c = checkName:sub(#v + 1, #v + 1)
+            if c == "" or c == " " or c == "[" or c == "(" or c == "-" or c == "_" then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+function SkxFarm.MatchTask(entry, instName)
+    if not entry then
+        return nil
+    end
+    for _, task in ipairs(entry.Tasks) do
+        if SkxFarm.NameMatches(instName, task.Mob) then
+            return task
+        end
+    end
+    return nil
+end
+
+------------------------------------------------------------------------
+-- World scanning
+------------------------------------------------------------------------
+function SkxFarm.GetEnemiesFolder()
+    local ok, folder = pcall(function()
+        return workspace:FindFirstChild("Enemies")
+    end)
+    if ok and folder then
+        return folder
+    end
+    return nil
+end
+
+function SkxFarm.GetSpawnsFolder()
+    local ok, folder = pcall(function()
+        local wo = workspace:FindFirstChild("_WorldOrigin")
+        return wo and wo:FindFirstChild("EnemySpawns")
+    end)
+    if ok and folder then
+        return folder
+    end
+    return nil
+end
+
+function SkxFarm.EnemyInfo(model)
+    local ok, hum = pcall(function()
+        return model:FindFirstChildOfClass("Humanoid")
+    end)
+    if not ok or not hum or hum.Health <= 0 then
+        return nil
+    end
+    local rok, root = pcall(function()
+        return model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart
+    end)
+    if not rok or not root then
+        return nil
+    end
+    return { Model = model, Humanoid = hum, Root = root, Name = model.Name }
+end
+
+function SkxFarm.WorldSnapshot()
+    local snap = { spawns = {}, enemies = {}, hasSpawns = false }
+    local spawns = SkxFarm.GetSpawnsFolder()
+    if spawns then
+        local ok, children = pcall(function()
+            return spawns:GetChildren()
+        end)
+        if ok and children then
+            snap.hasSpawns = #children > 0
+            for i = 1, #children do
+                snap.spawns[#snap.spawns + 1] = children[i].Name
+            end
+        end
+    end
+    local enemies = SkxFarm.GetEnemiesFolder()
+    if enemies then
+        local ok, children = pcall(function()
+            return enemies:GetChildren()
+        end)
+        if ok and children then
+            for i = 1, #children do
+                snap.enemies[#snap.enemies + 1] = children[i].Name
+            end
+        end
+    end
+    return snap
+end
+
+function SkxFarm.SnapshotHasTask(snap, entry)
+    if not snap or not entry then
+        return false
+    end
+    for _, task in ipairs(entry.Tasks) do
+        for i = 1, #snap.spawns do
+            if SkxFarm.NameMatches(snap.spawns[i], task.Mob) then
+                return true
+            end
+        end
+        for i = 1, #snap.enemies do
+            if SkxFarm.NameMatches(snap.enemies[i], task.Mob) then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+function SkxFarm.PickQuest(level, snap)
+    local list, err = SkxFarm.LoadQuests()
+    if not list or #list == 0 then
+        return nil, err or "no_quests"
+    end
+    snap = snap or SkxFarm.WorldSnapshot()
+    local bestEligible, bestAvailable = nil, nil
+    for i = 1, #list do
+        local e = list[i]
+        if not e.Excluded and e.LevelReq <= level then
+            bestEligible = e
+            if SkxFarm.SnapshotHasTask(snap, e) then
+                bestAvailable = e
+            end
+        end
+    end
+    if not bestEligible then
+        return nil, "no_quest_for_level"
+    end
+    if snap.hasSpawns then
+        if bestAvailable then
+            return bestAvailable, nil
+        end
+        return bestEligible, "no_spawns_here"
+    end
+    return bestEligible, nil
+end
+
+function SkxFarm.TaskProgressText(entry)
+    if not entry then
+        return L("farm_status_none")
+    end
+    local parts = {}
+    for _, task in ipairs(entry.Tasks) do
+        local have = math.min(SkxFarm.State.Kills[task.Mob] or 0, task.Count)
+        parts[#parts + 1] = ("%s %d/%d"):format(task.Mob, have, task.Count)
+    end
+    return table.concat(parts, ", ")
+end
+
+function SkxFarm.AllTasksDone(entry)
+    if not entry then
+        return false
+    end
+    for _, task in ipairs(entry.Tasks) do
+        if (SkxFarm.State.Kills[task.Mob] or 0) < task.Count then
+            return false
+        end
+    end
+    return true
+end
+
+function SkxFarm.ScanTaskEnemies(entry, rootPos)
+    local enemies = SkxFarm.GetEnemiesFolder()
+    if not enemies then
+        return 0, nil
+    end
+    local ok, children = pcall(function()
+        return enemies:GetChildren()
+    end)
+    if not ok or not children then
+        return 0, nil
+    end
+    local count, nearest, nearestDist = 0, nil, math.huge
+    for _, model in ipairs(children) do
+        local task = SkxFarm.MatchTask(entry, model.Name)
+        if task then
+            local info = SkxFarm.EnemyInfo(model)
+            if info then
+                info.Task = task
+                local dist = math.huge
+                if rootPos then
+                    local dok, d = pcall(function()
+                        return (info.Root.Position - rootPos).Magnitude
+                    end)
+                    if dok and type(d) == "number" then
+                        dist = d
+                    end
+                end
+                count = count + 1
+                if dist < nearestDist then
+                    nearest, nearestDist = info, dist
+                end
+            end
+        end
+    end
+    return count, nearest
+end
+
+function SkxFarm.SpawnPosition(child)
+    local pos = nil
+    pcall(function()
+        if child:IsA("BasePart") then
+            pos = child.Position
+        elseif child:IsA("Attachment") then
+            pos = child.WorldPosition
+        else
+            pos = child:GetPivot().Position
+        end
+    end)
+    return pos
+end
+
+function SkxFarm.NearestSpawn(entry, rootPos)
+    local spawns = SkxFarm.GetSpawnsFolder()
+    if not spawns then
+        return nil, nil
+    end
+    local ok, children = pcall(function()
+        return spawns:GetChildren()
+    end)
+    if not ok or not children then
+        return nil, nil
+    end
+    local bestPos, bestName, bestDist = nil, nil, math.huge
+    for _, c in ipairs(children) do
+        if SkxFarm.MatchTask(entry, c.Name) then
+            local pos = SkxFarm.SpawnPosition(c)
+            if pos then
+                local d = 0
+                if rootPos then
+                    local dok, res = pcall(function()
+                        return (pos - rootPos).Magnitude
+                    end)
+                    d = dok and res or 0
+                end
+                if d < bestDist then
+                    bestPos, bestName, bestDist = pos, c.Name, d
+                end
+            end
+        end
+    end
+    return bestPos, bestName
+end
+
+------------------------------------------------------------------------
+-- Movement / attack
+------------------------------------------------------------------------
+function SkxFarm.Float(root)
+    if not root then
+        return
+    end
+    if root:FindFirstChild(FARM_FLOAT_NAME) then
+        return
+    end
+    pcall(function()
+        local bv = Instance.new("BodyVelocity")
+        bv.Name = FARM_FLOAT_NAME
+        bv.Velocity = Vector3.zero
+        bv.MaxForce = Vector3.new(1e9, 1e9, 1e9)
+        bv.Parent = root
+    end)
+end
+
+function SkxFarm.Unfloat()
+    local _, _, root = SkxFarm.GetCharacter()
+    if not root then
+        return
+    end
+    pcall(function()
+        local bv = root:FindFirstChild(FARM_FLOAT_NAME)
+        if bv then
+            bv:Destroy()
+        end
+    end)
+end
+
+function SkxFarm.MoveTo(targetCFrame)
+    local char, hum, root = SkxFarm.GetCharacter()
+    if not root or not targetCFrame then
+        return false
+    end
+    SkxFarm.Float(root)
+    local dok, dist = pcall(function()
+        return (root.Position - targetCFrame.Position).Magnitude
+    end)
+    dist = dok and dist or 0
+    if dist <= 8 then
+        pcall(function()
+            root.CFrame = targetCFrame
+        end)
+        return true
+    end
+    local speed = math.clamp(tonumber(SkxFarm.State.Speed) or 280, 50, 600)
+    local duration = dist / speed
+    local done = false
+    local conn = nil
+    local tween = nil
+    local okCreate = pcall(function()
+        tween = TweenService:Create(root, TweenInfo.new(duration, Enum.EasingStyle.Linear), { CFrame = targetCFrame })
+        conn = tween.Completed:Connect(function()
+            done = true
+        end)
+        tween:Play()
+    end)
+    if not okCreate or not tween then
+        pcall(function()
+            root.CFrame = targetCFrame
+        end)
+        return false
+    end
+    local deadline = os.clock() + duration + 5
+    while not done and alive() and SkxFarm.State.Auto and os.clock() < deadline do
+        local c2, h2, r2 = SkxFarm.GetCharacter()
+        if not r2 or r2 ~= root or not h2 or h2.Health <= 0 then
+            break
+        end
+        task.wait(0.1)
+    end
+    pcall(function()
+        if conn then
+            conn:Disconnect()
+        end
+    end)
+    if not done then
+        pcall(function()
+            tween:Cancel()
+        end)
+    end
+    return done
+end
+
+function SkxFarm.KillMob(entry, info)
+    local mob, mhum, mroot, task = info.Model, info.Humanoid, info.Root, info.Task
+    local combat = env.SKX and env.SKX.Combat
+    if not combat then
+        return false
+    end
+    local attacked = false
+    local guard = 0
+    while alive() and SkxFarm.State.Auto do
+        if not mob or not mob.Parent then
+            break
+        end
+        if not mhum or mhum.Health <= 0 then
+            break
+        end
+        local char, hum, root = SkxFarm.GetCharacter()
+        if not root or not hum or hum.Health <= 0 then
+            return false
+        end
+        if SkxFarm.State.Entry ~= entry then
+            return false
+        end
+        local pok, mobPos = pcall(function()
+            return mroot.Position
+        end)
+        if not pok or not mobPos then
+            break
+        end
+        local hover = math.clamp(tonumber(SkxFarm.State.Hover) or 5, 0, 20)
+        local hoverPos = mobPos + Vector3.new(0, hover, 0)
+        local dnow = 0
+        pcall(function()
+            dnow = (mobPos - root.Position).Magnitude
+        end)
+        if dnow > 22 then
+            SkxFarm.MoveTo(CFrame.new(hoverPos))
+        end
+        -- Same hover pose as the reference killMob: directly above the mob, pitched
+        -- straight down (CFrame.lookAt straight down would be degenerate).
+        pcall(function()
+            root.CFrame = CFrame.new(hoverPos) * CFrame.Angles(-math.pi / 2, 0, 0)
+        end)
+        SkxFarm.Float(root)
+        local tool = (type(combat.PickTool) == "function") and combat.PickTool() or nil
+        if not tool then
+            SkxFarm.SetStatus("farm_st_no_tool")
+            task.wait(0.3)
+        else
+            local okAtk, atkRes
+            if type(combat.AttackTool) == "function" then
+                okAtk, atkRes = combat.AttackTool(tool, hum)
+            else
+                okAtk, atkRes = false, "no AttackTool"
+            end
+            attacked = true
+            if not okAtk then
+                log("farm: attack failed: " .. tostring(atkRes))
+            end
+            SkxFarm.SetStatus("farm_st_killing", mob.Name)
+            task.wait(0.15)
+        end
+        guard = guard + 1
+        if guard > 4000 then
+            break
+        end
+    end
+    local dead = false
+    if not mob or not mob.Parent then
+        dead = true
+    else
+        local hok, hp = pcall(function()
+            return mhum and mhum.Health
+        end)
+        dead = (not hok) or (hp == nil) or (hp <= 0)
+    end
+    if attacked and dead and SkxFarm.State.Auto then
+        local key = task and task.Mob or "?"
+        SkxFarm.State.Kills[key] = (SkxFarm.State.Kills[key] or 0) + 1
+        SkxFarm.State.Killed = SkxFarm.State.Killed + 1
+        log(("farm: killed %s (%s %d/%d)"):format(tostring(mob and mob.Name or key), key, SkxFarm.State.Kills[key], task and task.Count or 0))
+    end
+    return dead
+end
+
+------------------------------------------------------------------------
+-- Farm loop
+------------------------------------------------------------------------
+function SkxFarm.SetStatus(key, ...)
+    SkxFarm.State.StatusKey = key
+    SkxFarm.State.StatusArgs = { ... }
+end
+
+function SkxFarm.StatusText()
+    local st = SkxFarm.State
+    local key = st.StatusKey or "farm_st_off"
+    if st.StatusArgs and #st.StatusArgs > 0 then
+        return L(key, table.unpack(st.StatusArgs))
+    end
+    return L(key)
+end
+
+function SkxFarm.FindQuestGiver(entry)
+    local ok, npcs = pcall(function()
+        return workspace:FindFirstChild("NPCs")
+    end)
+    if not ok or not npcs then
+        return nil
+    end
+    local cok, children = pcall(function()
+        return npcs:GetChildren()
+    end)
+    if not cok or not children then
+        return nil
+    end
+    for _, c in ipairs(children) do
+        local name = tostring(c.Name)
+        local low = name:lower()
+        local hit = string.find(low, "quest", 1, true) ~= nil or string.find(low, "giver", 1, true) ~= nil
+        if not hit and entry then
+            for _, task in ipairs(entry.Tasks) do
+                if SkxFarm.NameMatches(name, task.Mob) then
+                    hit = true
+                    break
+                end
+            end
+        end
+        if hit then
+            local pos = SkxFarm.SpawnPosition(c)
+            if pos then
+                return pos, name
+            end
+        end
+    end
+    return nil
+end
+
+function SkxFarm.Tick()
+    local char, hum, root = SkxFarm.GetCharacter()
+    if not root or not hum or hum.Health <= 0 then
+        SkxFarm.SetStatus("farm_st_wait_char")
+        task.wait(0.4)
+        return
+    end
+    local level = SkxFarm.Level()
+    local snap = SkxFarm.WorldSnapshot()
+    local entry, pickErr = SkxFarm.PickQuest(level, snap)
+    SkxFarm.State.PickError = pickErr
+    if not entry then
+        SkxFarm.SetStatus("farm_st_no_quest")
+        task.wait(1)
+        return
+    end
+    if SkxFarm.State.Entry ~= entry then
+        local prevEntry = SkxFarm.State.Entry
+        SkxFarm.State.Entry = entry
+        SkxFarm.State.Kills = {}
+        SkxFarm.State.Killed = 0
+        -- Go to the quest island first: this streams in its NPCs/mobs and matches the
+        -- reference flow (teleport near the quest giver before StartQuest).
+        local spawnPos, spawnName = SkxFarm.NearestSpawn(entry, root.Position)
+        if spawnPos then
+            local d = 0
+            pcall(function()
+                d = (spawnPos - root.Position).Magnitude
+            end)
+            if d > 40 then
+                SkxFarm.SetStatus("farm_st_to_spawn", spawnName or entry.Primary)
+                SkxFarm.MoveTo(CFrame.new(spawnPos + Vector3.new(0, 5, 0)))
+                task.wait(0.4)
+            end
+        end
+        if not alive() or not SkxFarm.State.Auto then
+            return
+        end
+        local giverPos = SkxFarm.FindQuestGiver(entry)
+        if giverPos then
+            local _, _, r2 = SkxFarm.GetCharacter()
+            if r2 then
+                local gd = 0
+                pcall(function()
+                    gd = (giverPos - r2.Position).Magnitude
+                end)
+                if gd > 8 then
+                    SkxFarm.SetStatus("farm_st_to_giver")
+                    SkxFarm.MoveTo(CFrame.new(giverPos + Vector3.new(0, 4, 0)))
+                    task.wait(0.3)
+                end
+            end
+        end
+        if prevEntry then
+            SkxFarm.SetStatus("farm_st_abandon")
+            SkxFarm.Invoke("AbandonQuest")
+            task.wait(0.3)
+        end
+        if not alive() or not SkxFarm.State.Auto then
+            return
+        end
+        SkxFarm.SetStatus("farm_st_starting", entry.Name, entry.Quest .. " #" .. tostring(entry.Stage))
+        local ok, res = SkxFarm.Invoke("StartQuest", entry.Quest, entry.Stage)
+        SkxFarm.State.LastStartAt = os.clock()
+        SkxFarm.State.LastStartResult = ok and tostring(res) or ("error: " .. tostring(res))
+        task.wait(0.5)
+        return
+    end
+    if SkxFarm.AllTasksDone(entry) then
+        SkxFarm.SetStatus("farm_st_claim", entry.Name)
+        local ok, res = SkxFarm.Invoke("StartQuest", entry.Quest, entry.Stage)
+        SkxFarm.State.LastStartResult = ok and tostring(res) or ("error: " .. tostring(res))
+        SkxFarm.State.Kills = {}
+        SkxFarm.State.Killed = 0
+        SkxFarm.State.LastStartAt = os.clock()
+        task.wait(0.8)
+        return
+    end
+    local count, nearest = SkxFarm.ScanTaskEnemies(entry, root.Position)
+    SkxFarm.State.MobsNear = count
+    if not nearest then
+        local spawnPos, spawnName = SkxFarm.NearestSpawn(entry, root.Position)
+        if spawnPos then
+            local c2, h2, r2 = SkxFarm.GetCharacter()
+            if r2 then
+                local d = 0
+                pcall(function()
+                    d = (spawnPos - r2.Position).Magnitude
+                end)
+                if d > 10 then
+                    SkxFarm.SetStatus("farm_st_to_spawn", spawnName or entry.Primary)
+                    SkxFarm.MoveTo(CFrame.new(spawnPos + Vector3.new(0, 5, 0)))
+                else
+                    SkxFarm.SetStatus("farm_st_wait_mobs", spawnName or entry.Primary)
+                end
+            end
+        else
+            SkxFarm.SetStatus("farm_st_no_spawn", entry.Primary)
+        end
+        -- Safety: StartQuest may have failed silently; retry when nothing died for 15 s.
+        if SkxFarm.State.Killed == 0 and os.clock() - (SkxFarm.State.LastStartAt or 0) > 15 then
+            SkxFarm.State.LastStartAt = os.clock()
+            local ok, res = SkxFarm.Invoke("StartQuest", entry.Quest, entry.Stage)
+            SkxFarm.State.LastStartResult = ok and tostring(res) or ("error: " .. tostring(res))
+        end
+        task.wait(0.5)
+        return
+    end
+    SkxFarm.SetStatus("farm_st_killing", nearest.Name)
+    SkxFarm.KillMob(entry, nearest)
+end
+
+function SkxFarm.EnsureLoop()
+    if SkxFarm.LoopStarted then
+        return
+    end
+    SkxFarm.LoopStarted = true
+    task.spawn(function()
+        while alive() do
+            if SkxFarm.State.Auto then
+                local ok, err = pcall(SkxFarm.Tick)
+                if not ok then
+                    log("farm loop error: " .. tostring(err))
+                    SkxFarm.SetStatus("farm_st_error", tostring(err))
+                    task.wait(0.5)
+                end
+            else
+                task.wait(0.25)
+            end
+        end
+        SkxFarm.LoopStarted = false
+    end)
+end
+
+function SkxFarm.SetAuto(on)
+    local value = on == true
+    if SkxFarm.State.Auto == value then
+        return
+    end
+    SkxFarm.State.Auto = value
+    if value then
+        SkxFarm.EnsureLoop()
+        log("farm: auto ON")
+    else
+        SkxFarm.Unfloat()
+        SkxFarm.SetStatus("farm_st_off")
+        log("farm: auto OFF")
+    end
+end
+
+------------------------------------------------------------------------
+-- Background helpers (remote calls run in their own thread)
+------------------------------------------------------------------------
+function SkxFarm.Spawn(fn)
+    task.spawn(function()
+        local ok, err = pcall(fn)
+        if not ok then
+            log("farm task error: " .. tostring(err))
+        end
+    end)
+end
+
+function SkxFarm.StatsTick()
+    local st = SkxFarm.State
+    if not st.AutoStats or st.StatsBusy then
+        return
+    end
+    if os.clock() < (st.StatsRetryAt or 0) then
+        return
+    end
+    if SkxFarm.Points() <= 0 then
+        return
+    end
+    st.StatsBusy = true
+    SkxFarm.Spawn(function()
+        local before = SkxFarm.Points()
+        if before > 0 then
+            SkxFarm.Invoke("AddPoint", st.StatName, before)
+            local after = SkxFarm.Points()
+            local added = before - after
+            if added > 0 then
+                st.StatsAdded = st.StatsAdded + added
+            else
+                st.StatsRetryAt = os.clock() + 5
+            end
+        end
+        st.StatsBusy = false
+    end)
+end
+
+function SkxFarm.AbilitiesTick()
+    local st = SkxFarm.State
+    if st.AbilitiesBusy then
+        return
+    end
+    local now = os.clock()
+    local wantId, wantCost = nil, 0
+    for _, ab in ipairs(FARM_ABILITY_LIST) do
+        if st.AbilityWanted[ab.Id] and not st.AbilityBought[ab.Id] and now >= (st.AbilityNextTry[ab.Id] or 0) then
+            wantId, wantCost = ab.Id, ab.Cost
+            break
+        end
+    end
+    if not wantId then
+        return
+    end
+    if SkxFarm.Beli() < wantCost then
+        return
+    end
+    st.AbilitiesBusy = true
+    st.AbilityNextTry[wantId] = now + 20
+    SkxFarm.Spawn(function()
+        local before = SkxFarm.Beli()
+        local ok, res = SkxFarm.Invoke("BuyHaki", wantId)
+        local after = SkxFarm.Beli()
+        if ok and before - after >= wantCost * 0.9 then
+            st.AbilityBought[wantId] = true
+            log(("farm: ability bought: %s (-%d Beli)"):format(wantId, before - after))
+        else
+            log(("farm: BuyHaki %s not bought (beli %d -> %d, result %s)"):format(wantId, before, after, tostring(res)))
+        end
+        st.AbilitiesBusy = false
+    end)
+end
+
+function SkxFarm.ClickChooseTeam(team)
+    local clicked = false
+    pcall(function()
+        local pg = LP and LP:FindFirstChild("PlayerGui")
+        local main = pg and pg:FindFirstChild("Main")
+        local ct = main and main:FindFirstChild("ChooseTeam")
+        if not ct or not ct.Visible then
+            return
+        end
+        local container = ct:FindFirstChild("Container")
+        local box = container and container:FindFirstChild(team)
+        local frame = box and box:FindFirstChild("Frame")
+        local vf = frame and frame:FindFirstChild("ViewportFrame")
+        local btn = vf and vf:FindFirstChild("TextButton")
+        if not btn then
+            return
+        end
+        local gc = SKXGlobal("getconnections")
+        if type(gc) ~= "function" then
+            return
+        end
+        local conns = gc(btn.MouseButton1Click)
+        if type(conns) ~= "table" then
+            return
+        end
+        for _, c in ipairs(conns) do
+            local fn = c.Function or c["function"]
+            if type(fn) == "function" then
+                fn()
+                clicked = true
+            end
+        end
+    end)
+    return clicked
+end
+
+function SkxFarm.TeamTick()
+    local st = SkxFarm.State
+    if not st.AutoTeam or st.TeamBusy then
+        return
+    end
+    if SkxFarm.Neutral() == false then
+        return
+    end
+    if os.clock() < (st.TeamNextTry or 0) then
+        return
+    end
+    st.TeamBusy = true
+    st.TeamNextTry = os.clock() + 4
+    SkxFarm.Spawn(function()
+        local team = st.TeamChoice
+        if SkxFarm.ClickChooseTeam(team) then
+            st.TeamLastResult = "gui: " .. tostring(team)
+            log("farm: clicked ChooseTeam button: " .. tostring(team))
+        else
+            local ok, res = SkxFarm.Invoke("SetTeam", team)
+            st.TeamLastResult = ok and ("SetTeam -> " .. tostring(res)) or ("SetTeam error: " .. tostring(res))
+        end
+        st.TeamBusy = false
+    end)
+end
+
+function SkxFarm.CodesStep()
+    local st = SkxFarm.State
+    if not st.AutoCodes or st.CodesRunning then
+        return
+    end
+    if SkxFarm.Level() < FARM_CODES_MIN_LEVEL then
+        return
+    end
+    st.CodesRunning = true
+    SkxFarm.Spawn(function()
+        local okAll, errAll = pcall(function()
+            local remotes = RS:FindFirstChild("Remotes")
+            local redeem = remotes and remotes:FindFirstChild("Redeem")
+            if not redeem then
+                st.CodesLastReply = "no Redeem remote"
+                log("farm: Redeem remote missing")
+                return
+            end
+            for _, code in ipairs(FARM_EXP_CODES) do
+                if not alive() or not st.AutoCodes then
+                    break
+                end
+                if not st.CodesSent[code] then
+                    local ok, res = pcall(function()
+                        return redeem:InvokeServer(code)
+                    end)
+                    st.CodesSent[code] = true
+                    st.CodesCount = st.CodesCount + 1
+                    st.CodesLastReply = ok and tostring(res) or ("error: " .. tostring(res))
+                    SkxFarm.LogRemote("Redeem " .. code, st.CodesLastReply)
+                    log(("farm: redeem %s -> %s"):format(code, st.CodesLastReply))
+                    task.wait(1.5)
+                end
+            end
+        end)
+        if not okAll then
+            log("farm codes error: " .. tostring(errAll))
+            st.CodesLastReply = "error: " .. tostring(errAll)
+        end
+        st.CodesRunning = false
+    end)
+end
+
+------------------------------------------------------------------------
+-- QuestUpdate listener (server -> client RemoteEvent, payload logged for diagnostics)
+------------------------------------------------------------------------
+do
+    local ok = pcall(function()
+        local remotes = RS:FindFirstChild("Remotes")
+        local qu = remotes and remotes:FindFirstChild("QuestUpdate")
+        if qu and qu:IsA("RemoteEvent") then
+            qu.OnClientEvent:Connect(function(...)
+                if not alive() then
+                    return
+                end
+                local args = table.pack(...)
+                pcall(function()
+                    local parts = {}
+                    for i = 1, args.n do
+                        local v = args[i]
+                        if type(v) == "table" then
+                            local ser = env.SKX and env.SKX.Serialize
+                            v = type(ser) == "function" and ser(v, { MaxDepth = 2, MaxItems = 8, Indent = false }) or "{table}"
+                        end
+                        parts[i] = tostring(v)
+                    end
+                    local line = ("QuestUpdate(%d): %s"):format(#args, table.concat(parts, " | "))
+                    local events = SkxFarm.State.QuestEvents
+                    events[#events + 1] = line
+                    if #events > 8 then
+                        table.remove(events, 1)
+                    end
+                    log("farm event: " .. line)
+                end)
+            end)
+        end
+    end)
+    if not ok then
+        log("farm: QuestUpdate listener failed")
+    end
+end
+
+------------------------------------------------------------------------
+-- Diagnostics dump (SKX_diag_farm.txt)
+------------------------------------------------------------------------
+function SkxFarm.BuildDump()
+    local out = {}
+    local function add(s)
+        out[#out + 1] = tostring(s)
+    end
+    add("SKX FARM DUMP")
+    add("time: " .. os.date("%Y-%m-%d %H:%M:%S"))
+    add("version: " .. tostring(env.SKX and env.SKX.Version) .. " | stage: " .. tostring(env.SKX and env.SKX.Stage))
+    add("place: " .. tostring(game.PlaceId))
+    add("")
+    add("=== player ===")
+    add("level: " .. tostring(SkxFarm.Level()))
+    add("points: " .. tostring(SkxFarm.Points()))
+    add("beli: " .. tostring(SkxFarm.Beli()))
+    add("neutral: " .. tostring(SkxFarm.Neutral()))
+    add("team: " .. tostring(SkxFarm.TeamName()))
+    local char, hum, root = SkxFarm.GetCharacter()
+    add("character: " .. tostring(char and char.Name) .. " | health: " .. tostring(hum and hum.Health))
+    if root then
+        local okPos, pos = pcall(function()
+            return root.Position
+        end)
+        if okPos and pos then
+            add("root pos: " .. tostring(pos))
+        end
+    end
+    local combat = env.SKX and env.SKX.Combat
+    local tool = combat and type(combat.PickTool) == "function" and combat.PickTool() or nil
+    add("weapon: " .. tostring(tool and tool.Name or "none") .. " | kind: " .. tostring(tool and combat.ToolKind and combat.ToolKind(tool) or "-"))
+    add("")
+    add("=== Data.Stats ===")
+    pcall(function()
+        local data = LP and LP:FindFirstChild("Data")
+        local stats = data and data:FindFirstChild("Stats")
+        if stats then
+            local ch = stats:GetChildren()
+            add("count: " .. tostring(#ch))
+            for i = 1, #ch do
+                local c = ch[i]
+                local val = c:IsA("ValueBase") and tostring(c.Value) or ""
+                add(("  - %s [%s] %s"):format(c.Name, c.ClassName, val))
+            end
+        else
+            add("Data.Stats: MISSING")
+        end
+    end)
+    add("")
+    add("=== quests ===")
+    local list, err = SkxFarm.LoadQuests()
+    add("stages: " .. tostring(list and #list or 0) .. " | err: " .. tostring(err))
+    local snap = SkxFarm.WorldSnapshot()
+    local entry, pickErr = SkxFarm.PickQuest(SkxFarm.Level(), snap)
+    if entry then
+        local t = {}
+        for _, task in ipairs(entry.Tasks) do
+            t[#t + 1] = task.Mob .. " x" .. tostring(task.Count)
+        end
+        add(("picked: %s #%d | name=%s | LevelReq=%d | tasks=%s"):format(entry.Quest, entry.Stage, entry.Name, entry.LevelReq, table.concat(t, ", ")))
+    else
+        add("picked: none | err=" .. tostring(pickErr))
+    end
+    add("pick note: " .. tostring(pickErr))
+    local cur = SkxFarm.State.Entry
+    add("farm entry: " .. (cur and (cur.Quest .. "#" .. tostring(cur.Stage)) or "nil"))
+    add("kills: " .. SkxFarm.TaskProgressText(cur or entry))
+    add("status: " .. tostring(SkxFarm.State.StatusKey) .. " | " .. SkxFarm.StatusText())
+    add("last start result: " .. tostring(SkxFarm.State.LastStartResult))
+    if SkxFarm.State.LastRemote then
+        add(("last remote: %s -> %s"):format(SkxFarm.State.LastRemote.call, SkxFarm.State.LastRemote.result))
+    end
+    add("")
+    add("=== workspace.Enemies ===")
+    local enemies = SkxFarm.GetEnemiesFolder()
+    if enemies then
+        local ch = enemies:GetChildren()
+        add("count: " .. tostring(#ch))
+        for i = 1, math.min(#ch, 10) do
+            local m = ch[i]
+            local infoOk, info = pcall(SkxFarm.EnemyInfo, m)
+            if infoOk and info then
+                local pok, pos = pcall(function()
+                    return info.Root.Position
+                end)
+                add(("  - %s | hp=%.0f | pos=%s"):format(m.Name, info.Humanoid.Health, tostring(pok and pos or "?")))
+            else
+                add("  - " .. m.Name .. " (no humanoid/root)")
+            end
+        end
+    else
+        add("Enemies folder: MISSING")
+    end
+    add("")
+    add("=== workspace._WorldOrigin.EnemySpawns ===")
+    local spawns = SkxFarm.GetSpawnsFolder()
+    if spawns then
+        local ch = spawns:GetChildren()
+        add("count: " .. tostring(#ch))
+        for i = 1, math.min(#ch, 260) do
+            local c = ch[i]
+            local pos = SkxFarm.SpawnPosition(c)
+            add(("  - %s [%s] %s"):format(c.Name, c.ClassName, pos and tostring(pos) or ""))
+        end
+        local seen, uniq = {}, {}
+        for _, c in ipairs(ch) do
+            local base = c.Name:gsub("%s*%[Lv%.?%s*%d+%]%s*$", "")
+            if not seen[base] then
+                seen[base] = true
+                uniq[#uniq + 1] = base
+            end
+        end
+        add("unique names (" .. tostring(#uniq) .. "): " .. table.concat(uniq, ", "))
+    else
+        add("EnemySpawns folder: MISSING")
+    end
+    add("")
+    add("=== workspace.NPCs / Locations (streamed) ===")
+    pcall(function()
+        local npcs = workspace:FindFirstChild("NPCs")
+        if npcs then
+            local names = {}
+            for _, c in ipairs(npcs:GetChildren()) do
+                local pos = SkxFarm.SpawnPosition(c)
+                names[#names + 1] = c.Name .. (pos and (" @ " .. tostring(pos)) or "")
+            end
+            add("NPCs (" .. tostring(#names) .. "): " .. table.concat(names, " | "))
+        else
+            add("NPCs: MISSING")
+        end
+        local wo = workspace:FindFirstChild("_WorldOrigin")
+        local locs = wo and wo:FindFirstChild("Locations")
+        if locs then
+            local names = {}
+            for _, c in ipairs(locs:GetChildren()) do
+                names[#names + 1] = c.Name .. " [" .. c.ClassName .. "]"
+            end
+            add("Locations (" .. tostring(#names) .. "): " .. table.concat(names, ", "))
+        else
+            add("Locations: MISSING")
+        end
+    end)
+    add("")
+    add("=== HUDRoot text labels ===")
+    pcall(function()
+        local pg = LP and LP:FindFirstChild("PlayerGui")
+        local hud = pg and pg:FindFirstChild("HUDRoot")
+        if not hud then
+            add("HUDRoot: MISSING")
+            return
+        end
+        local ch = hud:GetChildren()
+        local names = {}
+        for i = 1, math.min(#ch, 30) do
+            names[#names + 1] = ch[i].Name
+        end
+        add("HUDRoot children: " .. table.concat(names, ", "))
+        local desc = hud:GetDescendants()
+        local n = 0
+        for _, d in ipairs(desc) do
+            if (d:IsA("TextLabel") or d:IsA("TextButton") or d:IsA("TextBox")) and type(d.Text) == "string" and d.Text ~= "" then
+                n = n + 1
+                if n <= 60 then
+                    add(("  - %s | %q | visible=%s"):format(d:GetFullName(), d.Text, tostring(d.Visible)))
+                end
+            end
+        end
+        add("text labels: " .. tostring(n))
+    end)
+    add("")
+    add("=== quest-like objects in PlayerGui ===")
+    pcall(function()
+        local pg = LP and LP:FindFirstChild("PlayerGui")
+        if not pg then
+            return
+        end
+        local n = 0
+        for _, d in ipairs(pg:GetDescendants()) do
+            local nm = string.lower(d.Name)
+            if string.find(nm, "quest", 1, true) and nm ~= "questupdate" then
+                n = n + 1
+                if n <= 40 then
+                    add("  - " .. d:GetFullName() .. " [" .. d.ClassName .. "]")
+                end
+            end
+        end
+        add("total: " .. tostring(n))
+    end)
+    add("")
+    add("=== CommF_ / Redeem calls (last 14) ===")
+    if #SkxFarm.State.RemoteLog == 0 then
+        add("(none)")
+    end
+    for _, line in ipairs(SkxFarm.State.RemoteLog) do
+        add("  " .. line)
+    end
+    add("")
+    add("=== QuestUpdate events (last 8) ===")
+    if #SkxFarm.State.QuestEvents == 0 then
+        add("(none)")
+    end
+    for _, line in ipairs(SkxFarm.State.QuestEvents) do
+        add("  " .. line)
+    end
+    return table.concat(out, "\n") .. "\n"
+end
+
+function SkxFarm.WriteDump()
+    local text = SkxFarm.BuildDump()
+    local ok, res, size = SKXWriteDump("SKX_diag_farm.txt", text)
+    if ok then
+        log(("farm dump written: %s (%d B)"):format(tostring(res), tonumber(size) or #text))
+        return true, res, tonumber(size) or #text
+    end
+    log("farm dump failed: " .. tostring(res))
+    return false, tostring(res)
+end
+
+------------------------------------------------------------------------
+-- Text status for panels
+------------------------------------------------------------------------
+function SkxFarm.AbilityLabel(id)
+    local st = SkxFarm.State
+    if st.AbilityBought[id] then
+        return L("farm_abil_bought")
+    end
+    if st.AbilityWanted[id] then
+        return L("farm_abil_waiting")
+    end
+    return L("farm_abil_off")
+end
+
+function SkxFarm.TeamLabel(team)
+    if team == "Marines" then
+        return L("farm_team_marines")
+    end
+    return L("farm_team_pirates")
+end
+
+function SkxFarm.CodesStatusText()
+    local st = SkxFarm.State
+    if st.AutoCodes and SkxFarm.Level() < FARM_CODES_MIN_LEVEL then
+        return L("farm_codes_wait_level", FARM_CODES_MIN_LEVEL)
+    end
+    local total = #FARM_EXP_CODES
+    local last = st.CodesLastReply
+    if last == nil then
+        last = "-"
+    end
+    local text = L("farm_codes_status_tpl", st.CodesCount, total, tostring(last))
+    if st.CodesCount >= total and not st.CodesRunning then
+        text = text .. " | " .. L("farm_codes_done")
+    end
+    return text
+end
+
+function SkxFarm.RefreshPanels()
+    local ui = SkxFarm.UI
+    local st = SkxFarm.State
+    local function setPara(para, titleKey, desc)
+        if not para then
+            return
+        end
+        pcall(function()
+            para:SetTitle(L(titleKey))
+            para:SetDesc(desc)
+        end)
+    end
+    local entry = st.Entry
+    local questText = L("farm_status_none")
+    if entry then
+        questText = ("%s (%s #%d)"):format(entry.Name, entry.Quest, entry.Stage)
+    end
+    local autoDesc = L("farm_status_tpl", SkxFarm.Level(), questText, SkxFarm.TaskProgressText(entry), st.MobsNear or 0, SkxFarm.StatusText())
+    setPara(ui.AutoStatus, "farm_status_title", autoDesc)
+    setPara(ui.StatsStatus, "farm_stats_status_title", L("farm_stats_status_tpl", SkxFarm.Points(), tostring(st.StatName), st.StatsAdded or 0))
+    setPara(ui.AbilStatus, "farm_abil_status_title", L("farm_abil_status_tpl", SkxFarm.Beli(), SkxFarm.AbilityLabel("Geppo"), SkxFarm.AbilityLabel("Buso"), SkxFarm.AbilityLabel("Soru")))
+    local neutral = SkxFarm.Neutral()
+    local neutralText = neutral == nil and "?" or (neutral and L("farm_yes") or L("farm_no"))
+    setPara(ui.TeamStatus, "farm_team_status_title", L("farm_team_status_tpl", SkxFarm.TeamLabel(st.TeamChoice), neutralText))
+    setPara(ui.CodesStatus, "farm_codes_status_title", SkxFarm.CodesStatusText())
+end
+
+function SkxFarm.DropdownValue(selected, fallback)
+    local v = type(selected) == "table" and selected.Value or selected
+    if type(v) == "string" and v ~= "" then
+        return v
+    end
+    return fallback
+end
+
+------------------------------------------------------------------------
+-- UI: Farm tab sections
+------------------------------------------------------------------------
+local FarmAutoTab = env.SKX and env.SKX.Tabs and env.SKX.Tabs.Farm
+if FarmAutoTab then
+    local UI = SkxFarm.UI
+
+    -- Auto Farm -----------------------------------------------------------
+    UI.AutoSection = FarmAutoTab:Section({
+        Title = L("farm_af_section_title"),
+        Icon = "sprout",
+        Box = true,
+        BoxBorder = true,
+        Opened = true,
+    })
+    UI.AutoTip = UI.AutoSection:Paragraph({
+        Title = L("farm_tip_title"),
+        Desc = L("farm_tip_desc"),
+    })
+    UI.AutoToggle = UI.AutoSection:Toggle({
+        Title = L("farm_toggle"),
+        Desc = L("farm_toggle_desc"),
+        Value = false,
+        Icon = "sprout",
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            SkxFarm.SetAuto(v == true)
+            pcall(function()
+                WindUI:Notify({
+                    Title = L("farm_notify_title"),
+                    Content = SkxFarm.State.Auto and L("farm_notify_on") or L("farm_notify_off"),
+                    Duration = 3,
+                    Icon = "sprout",
+                })
+            end)
+            SkxFarm.RefreshPanels()
+        end,
+    })
+    UI.SpeedSlider = UI.AutoSection:Slider({
+        Title = L("farm_speed_slider"),
+        Desc = L("farm_speed_slider_desc"),
+        Value = { Min = 100, Max = 500, Default = 280 },
+        Step = 10,
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            SkxFarm.State.Speed = tonumber(v) or SkxFarm.State.Speed
+        end,
+    })
+    UI.HoverSlider = UI.AutoSection:Slider({
+        Title = L("farm_hover_slider"),
+        Desc = L("farm_hover_slider_desc"),
+        Value = { Min = 0, Max = 15, Default = 5 },
+        Step = 1,
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            SkxFarm.State.Hover = tonumber(v) or SkxFarm.State.Hover
+        end,
+    })
+    UI.AutoStatus = UI.AutoSection:Paragraph({
+        Title = L("farm_status_title"),
+        Desc = L("farm_st_off"),
+    })
+    UI.DumpBtn = UI.AutoSection:Button({
+        Title = L("farm_dump_btn"),
+        Desc = L("farm_dump_btn_desc"),
+        Icon = "download",
+        Callback = function()
+            if not alive() then
+                return
+            end
+            local ok, res, size = SkxFarm.WriteDump()
+            pcall(function()
+                WindUI:Notify({
+                    Title = L("farm_dump_notify_title"),
+                    Content = ok and L("farm_dump_ok", tostring(res), tonumber(size) or 0) or L("farm_dump_fail", tostring(res)),
+                    Duration = 4,
+                    Icon = ok and "download" or "x",
+                })
+            end)
+            SkxFarm.RefreshPanels()
+        end,
+    })
+
+    -- Auto Stats ----------------------------------------------------------
+    UI.StatsSection = FarmAutoTab:Section({
+        Title = L("farm_stats_section_title"),
+        Icon = "trending-up",
+        Box = true,
+        BoxBorder = true,
+        Opened = true,
+    })
+    local statValues = {}
+    for _, name in ipairs(FARM_STAT_FALLBACK) do
+        statValues[#statValues + 1] = { Title = name, Value = name }
+    end
+    UI.StatsToggle = UI.StatsSection:Toggle({
+        Title = L("farm_stats_toggle"),
+        Desc = L("farm_stats_toggle_desc"),
+        Value = false,
+        Icon = "trending-up",
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            SkxFarm.State.AutoStats = v == true
+            log("farm: auto stats " .. (SkxFarm.State.AutoStats and "ON" or "OFF"))
+            SkxFarm.RefreshPanels()
+        end,
+    })
+    UI.StatsDropdown = UI.StatsSection:Dropdown({
+        Title = L("farm_stats_dropdown"),
+        Desc = L("farm_stats_dropdown_desc"),
+        Icon = "trending-up",
+        Values = statValues,
+        Value = statValues[1],
+        MenuWidth = 180,
+        Callback = function(selected)
+            if not alive() then
+                return
+            end
+            SkxFarm.State.StatName = SkxFarm.DropdownValue(selected, SkxFarm.State.StatName)
+            log("farm: stat -> " .. tostring(SkxFarm.State.StatName))
+            SkxFarm.RefreshPanels()
+        end,
+    })
+    UI.StatsStatus = UI.StatsSection:Paragraph({
+        Title = L("farm_stats_status_title"),
+        Desc = "",
+    })
+
+    -- Auto Abilities (Haki) -----------------------------------------------
+    UI.AbilSection = FarmAutoTab:Section({
+        Title = L("farm_abil_section_title"),
+        Icon = "flame",
+        Box = true,
+        BoxBorder = true,
+        Opened = true,
+    })
+    UI.AbilTip = UI.AbilSection:Paragraph({
+        Title = L("farm_abil_tip_title"),
+        Desc = L("farm_abil_tip_desc"),
+    })
+    UI.AbilToggles = {}
+    for _, ab in ipairs(FARM_ABILITY_LIST) do
+        local id = ab.Id
+        UI.AbilToggles[id] = UI.AbilSection:Toggle({
+            Title = L(ab.TitleKey),
+            Desc = L(ab.DescKey),
+            Value = false,
+            Icon = ab.Icon,
+            Callback = function(v)
+                if not alive() then
+                    return
+                end
+                SkxFarm.State.AbilityWanted[id] = v == true
+                if v == true then
+                    SkxFarm.State.AbilityNextTry[id] = 0
+                end
+                log("farm: ability " .. tostring(id) .. " " .. (v == true and "ON" or "OFF"))
+                SkxFarm.RefreshPanels()
+            end,
+        })
+    end
+    UI.AbilStatus = UI.AbilSection:Paragraph({
+        Title = L("farm_abil_status_title"),
+        Desc = "",
+    })
+
+    -- Auto Team -----------------------------------------------------------
+    UI.TeamSection = FarmAutoTab:Section({
+        Title = L("farm_team_section_title"),
+        Icon = "users",
+        Box = true,
+        BoxBorder = true,
+        Opened = true,
+    })
+    local teamValues = {
+        { Title = L("farm_team_pirates"), Value = "Pirates" },
+        { Title = L("farm_team_marines"), Value = "Marines" },
+    }
+    UI.TeamToggle = UI.TeamSection:Toggle({
+        Title = L("farm_team_toggle"),
+        Desc = L("farm_team_toggle_desc"),
+        Value = false,
+        Icon = "users",
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            SkxFarm.State.AutoTeam = v == true
+            SkxFarm.State.TeamNextTry = 0
+            log("farm: auto team " .. (SkxFarm.State.AutoTeam and "ON" or "OFF"))
+            SkxFarm.RefreshPanels()
+        end,
+    })
+    UI.TeamDropdown = UI.TeamSection:Dropdown({
+        Title = L("farm_team_dropdown"),
+        Desc = L("farm_team_dropdown_desc"),
+        Icon = "users",
+        Values = teamValues,
+        Value = teamValues[1],
+        MenuWidth = 180,
+        Callback = function(selected)
+            if not alive() then
+                return
+            end
+            local v = SkxFarm.DropdownValue(selected, SkxFarm.State.TeamChoice)
+            if v == "Pirates" or v == "Marines" then
+                SkxFarm.State.TeamChoice = v
+            end
+            SkxFarm.State.TeamNextTry = 0
+            log("farm: team -> " .. tostring(SkxFarm.State.TeamChoice))
+            SkxFarm.RefreshPanels()
+        end,
+    })
+    UI.TeamStatus = UI.TeamSection:Paragraph({
+        Title = L("farm_team_status_title"),
+        Desc = "",
+    })
+
+    -- Auto Codes ----------------------------------------------------------
+    UI.CodesSection = FarmAutoTab:Section({
+        Title = L("farm_codes_section_title"),
+        Icon = "gift",
+        Box = true,
+        BoxBorder = true,
+        Opened = true,
+    })
+    UI.CodesToggle = UI.CodesSection:Toggle({
+        Title = L("farm_codes_toggle"),
+        Desc = L("farm_codes_toggle_desc"),
+        Value = false,
+        Icon = "gift",
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            SkxFarm.State.AutoCodes = v == true
+            log("farm: auto codes " .. (SkxFarm.State.AutoCodes and "ON" or "OFF"))
+            if SkxFarm.State.AutoCodes then
+                SkxFarm.CodesStep()
+            end
+            SkxFarm.RefreshPanels()
+        end,
+    })
+    UI.CodesStatus = UI.CodesSection:Paragraph({
+        Title = L("farm_codes_status_title"),
+        Desc = "",
+    })
+
+    SKXBindText(function()
+        local function setSection(section, key)
+            if section then
+                setSectionTitleSafe(section, L(key))
+            end
+        end
+        local function setEl(el, titleKey, descKey)
+            if not el then
+                return
+            end
+            pcall(function()
+                el:SetTitle(L(titleKey))
+                if descKey then
+                    el:SetDesc(L(descKey))
+                end
+            end)
+        end
+        setSection(UI.AutoSection, "farm_af_section_title")
+        setEl(UI.AutoTip, "farm_tip_title", "farm_tip_desc")
+        setEl(UI.AutoToggle, "farm_toggle", "farm_toggle_desc")
+        setEl(UI.SpeedSlider, "farm_speed_slider", "farm_speed_slider_desc")
+        setEl(UI.HoverSlider, "farm_hover_slider", "farm_hover_slider_desc")
+        setEl(UI.DumpBtn, "farm_dump_btn", "farm_dump_btn_desc")
+        setSection(UI.StatsSection, "farm_stats_section_title")
+        setEl(UI.StatsToggle, "farm_stats_toggle", "farm_stats_toggle_desc")
+        setEl(UI.StatsDropdown, "farm_stats_dropdown", "farm_stats_dropdown_desc")
+        setSection(UI.AbilSection, "farm_abil_section_title")
+        setEl(UI.AbilTip, "farm_abil_tip_title", "farm_abil_tip_desc")
+        for _, ab in ipairs(FARM_ABILITY_LIST) do
+            setEl(UI.AbilToggles[ab.Id], ab.TitleKey, ab.DescKey)
+        end
+        setSection(UI.TeamSection, "farm_team_section_title")
+        setEl(UI.TeamToggle, "farm_team_toggle", "farm_team_toggle_desc")
+        setEl(UI.TeamDropdown, "farm_team_dropdown", "farm_team_dropdown_desc")
+        setSection(UI.CodesSection, "farm_codes_section_title")
+        setEl(UI.CodesToggle, "farm_codes_toggle", "farm_codes_toggle_desc")
+        SkxFarm.RefreshPanels()
+    end)
+end
+
+------------------------------------------------------------------------
+-- Scheduler + unload
+------------------------------------------------------------------------
+SKXEvery(0.5, function()
+    if alive() then
+        SkxFarm.RefreshPanels()
+    end
+end, { Name = "farm_panels" })
+
+SKXEvery(1, function()
+    if alive() then
+        SkxFarm.StatsTick()
+    end
+end, { Name = "farm_auto_stats" })
+
+SKXEvery(2, function()
+    if alive() then
+        SkxFarm.AbilitiesTick()
+    end
+end, { Name = "farm_auto_abilities" })
+
+SKXEvery(2, function()
+    if alive() then
+        SkxFarm.TeamTick()
+    end
+end, { Name = "farm_auto_team" })
+
+SKXEvery(2, function()
+    if alive() then
+        SkxFarm.CodesStep()
+    end
+end, { Name = "farm_auto_codes" })
+
+SKXOnUnload(function()
+    SkxFarm.State.Auto = false
+    SkxFarm.State.AutoStats = false
+    SkxFarm.State.AutoTeam = false
+    SkxFarm.State.AutoCodes = false
+    SkxFarm.Unfloat()
+end)
+
+if env.SKX then
+    env.SKX.Farm = {
+        State = SkxFarm.State,
+        UI = SkxFarm.UI,
+        LoadQuests = SkxFarm.LoadQuests,
+        PickQuest = SkxFarm.PickQuest,
+        Invoke = SkxFarm.Invoke,
+        SetAuto = SkxFarm.SetAuto,
+        StatsTick = SkxFarm.StatsTick,
+        AbilitiesTick = SkxFarm.AbilitiesTick,
+        TeamTick = SkxFarm.TeamTick,
+        CodesStep = SkxFarm.CodesStep,
+        ClickChooseTeam = SkxFarm.ClickChooseTeam,
+        StatusText = SkxFarm.StatusText,
+        TaskProgressText = SkxFarm.TaskProgressText,
+        BuildDump = SkxFarm.BuildDump,
+        WriteDump = SkxFarm.WriteDump,
+        Codes = FARM_EXP_CODES,
+    }
+end
+
 -- ==================== 45_combat.lua ====================
 --[[
     Fragment 45_combat: basic combat primitives for Blox Fruits.
     - nearest enemy scan via workspace.Enemies (Humanoid + HumanoidRootPart)
     - tool selection + Humanoid:EquipTool + Tool:Activate()
     - single attack / auto attack toggle (no movement, no Hitter yet)
-    Status: built, syntax OK, waiting for Xeno verification ([UNVERIFIED]).
+    Status: verified in Xeno 2026-12-28 ([VERIFIED: 2026-12-28, Xeno]).
     Hitter (Modules.Net) is NOT used: require(Modules.Net) fails in Xeno (stage 1 dump).
 ]]
 
@@ -4284,6 +6197,7 @@ if env.SKX then
         ScanEnemies = CombatScanEnemies,
         PickTool = CombatPickTool,
         ToolKind = CombatToolKind,
+        AttackTool = CombatAttackTool,
         AttackNearest = CombatAttackNearest,
         SetAutoAttack = function(on)
             CombatState.AutoAttack = on == true

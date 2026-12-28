@@ -4,8 +4,8 @@
     Fragment 00_boot: services, lifecycle, logger, utils, scheduler, dump helpers.
 ]]
 
-local SKX_VERSION = "v0.4"
-local SKX_STAGE = 3
+local SKX_VERSION = "v0.5"
+local SKX_STAGE = 4
 local SKX_DUMP_PREFIX = "SKX_diag_"
 local SKX_PLACES = {
     [2753915549] = 1,

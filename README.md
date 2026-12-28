@@ -2,7 +2,7 @@
 
 Скрипт-хаб для **Blox Fruits** (Roblox) на **WindUI 1.6.53**, запуск через **Xeno**.
 
-> **Статус: v0.4 (stage 3 — movement & combat).** Плавающая панель **Fly GUI** в стиле Universal Fly Gui V3 (современное тёмное оформление: FLY вкл/выкл, UP/DOWN, +/− множитель скорости, drag/свернуть/закрыть), вкладка «Движение» (WalkSpeed, JumpPower, Infinite Jump, No-Clip) и боевые примитивы на вкладке «Фарм» (авто-удар по ближайшему); «Настройки» (язык RU/EN, 6 тем, `SKX_config.json`) и «Диагностика» (self-check + дампы).
+> **Статус: v0.5 (stage 4 — auto farm).** Вкладка «Фарм»: **Auto Farm** (выбор квеста из `ReplicatedStorage.Quests` по уровню, вызовы `CommF_`, подход к мобам/спавну, авто-удар и перезапуск квеста), **авто-статы** (`AddPoint`), **авто-абилки** (`Geppo`/`Buso`/`Soru`), **авто-команда**, **авто-коды 2x EXP**, кнопка дампа `SKX_diag_farm.txt`; плавающая панель **Fly GUI** в стиле Universal Fly Gui V3 (тёмное оформление: FLY, UP/DOWN, +/− скорость, drag/свернуть/закрыть), вкладка «Движение» (WalkSpeed, JumpPower, Infinite Jump, No-Clip), боевые примитивы на «Фарме», «Настройки» (RU/EN, 6 тем, `SKX_config.json`) и «Диагностика» (self-check + дампы).
 > Фичи подключаются этапами — актуальный статус и чек-лист в [`docs/STATE.md`](docs/STATE.md).
 
 ## Запуск (Xeno)

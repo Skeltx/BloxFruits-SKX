@@ -3,7 +3,7 @@
     - nearest enemy scan via workspace.Enemies (Humanoid + HumanoidRootPart)
     - tool selection + Humanoid:EquipTool + Tool:Activate()
     - single attack / auto attack toggle (no movement, no Hitter yet)
-    Status: built, syntax OK, waiting for Xeno verification ([UNVERIFIED]).
+    Status: verified in Xeno 2026-12-28 ([VERIFIED: 2026-12-28, Xeno]).
     Hitter (Modules.Net) is NOT used: require(Modules.Net) fails in Xeno (stage 1 dump).
 ]]
 
@@ -199,6 +199,7 @@ if env.SKX then
         ScanEnemies = CombatScanEnemies,
         PickTool = CombatPickTool,
         ToolKind = CombatToolKind,
+        AttackTool = CombatAttackTool,
         AttackNearest = CombatAttackNearest,
         SetAutoAttack = function(on)
             CombatState.AutoAttack = on == true

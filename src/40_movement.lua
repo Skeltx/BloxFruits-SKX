@@ -8,7 +8,7 @@
       - Humanoid states disabled + PlatformStand + Animate disabled / tracks frozen;
       - UP/DOWN buttons move the character vertically while held.
     Fly panel UI lives in 42_flygui.lua.
-    Status: built, syntax OK, waiting for Xeno verification ([UNVERIFIED]).
+    Status: verified in Xeno 2026-12-28 ([VERIFIED: 2026-12-28, Xeno]).
 ]]
 
 local MoveState = {
