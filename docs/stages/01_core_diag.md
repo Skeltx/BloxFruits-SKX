@@ -1,7 +1,7 @@
 # Этап 01 — Ядро + диагностика
 
 - Дата: 2026-12-28
-- Статус: завершён (собрано, запушено), ждёт проверки в Xeno
+- Статус: завершён, подтверждён в Xeno (2026-12-28: self-check, все 4 дампа, разбор в `game_map.md`)
 - Следующий этап: 02 — UI-каркас (RU/EN, конфиги, темы)
 
 ## Что сделано
@@ -47,17 +47,16 @@
 
 ## Подтверждено в игре
 
-- Частично: `[VERIFIED: 2026-12-28, Xeno]` кнопка «Проверить» работает, `SKX_diag_executor.txt` создан в `C:\Users\bolte\AppData\Local\Xeno\workspace\` (89 строк, Xeno v1.4.0, `writefile`/`readfile`/`isfile`/`listfiles` доступны, round-trip OK).
-- Кнопка «Сделать дамп» при первом прогоне не дала видимого результата (ошибка внутри callback глушилась WindUI `SafeCallback`).
-- Исправлено: callback обёрнут в `pcall` с показом ошибки в UI/журнале и записью `SKX_diag_error.txt`; каждая часть дампа (`self-check`, `Quests`, `Net`, game/world/quests) изолирована (`safePart`), `require` модулей — с таймаутом 3 с через `requireWithTimeout`; при ошибке части остальные файлы всё равно пишутся; при клике сразу показывается статус «Дамп собирается...». Ждёт повторного прогона в Xeno.
+- `[VERIFIED: 2026-12-28, Xeno]` Вкладка «Диагностика» открывается, кнопка «Проверить» работает: `SKX_diag_executor.txt` создан в `C:\Users\bolte\AppData\Local\Xeno\workspace\` (Xeno v1.4.0; `writefile`/`readfile`/`isfile`/`listfiles`/`makefolder`/`delfile`/`appendfile` есть, round-trip OK).
+- `[VERIFIED: 2026-12-28, Xeno]` После фикса (обёртка callback в `pcall`, `safePart`, `requireWithTimeout`) кнопка «Сделать дамп» сработала: записаны `SKX_diag_executor.txt`, `SKX_diag_game.txt` (40 904 Б), `SKX_diag_quests.txt` (18 696 Б), `SKX_diag_world.txt` (18 070 Б); `SKX_diag_error.txt` не создавался.
+- `[VERIFIED: 2026-12-28, Xeno]` По дампам подтверждены: PlaceId 2753915549, `Remotes.CommF_`/`Redeem` (`RemoteFunction`), 114 детей `Remotes`, `Quests` (51 ключ, `require` OK), `Modules.Net` (существует, но `require` падает), `Workspace.Characters.<Name>` как персонаж, `player.Data`, `workspace.NPCs`, `workspace._WorldOrigin.EnemySpawns` (168 точек), `PlayerGui.Main.ChooseTeam`, отсутствие `PlayerGui.Main.Quest`; подробности — в `docs/recon/game_map.md`.
+- Первый клик «Сделать дамп» не дал видимого результата, потому что ошибка callback глушилась WindUI `SafeCallback`; после исправления баг закрыт.
 
 ## Не подтверждено / открытые вопросы
 
-- Откроется ли вкладка «Диагностика» и вызовутся ли кнопки WindUI (`Section:Button` с `Callback`) в Xeno.
-- Работают ли `writefile`/`readfile`/`isfile`/`listfiles` в Xeno и куда именно пишет `writefile` (ожидаем `C:\Users\bolte\AppData\Local\Xeno\workspace\`).
-- Доступность функций экзекьютора (см. `SKX_diag_executor.txt` после прогона).
-- Наличие и формат игровых путей (`CommF_`, `Quests`, `Modules.Net`, `Enemies/NPCs/_WorldOrigin`, `player.Data`, `PlayerGui.Main.Quest`) — фиксируется после чтения дампов.
-- Переключение RU/EN обновляет ли заголовки секций (`SetTitle` у Section может отсутствовать — тексты пунктов обновляются в любом случае).
+- Переключение RU/EN и обновление текстов при смене языка в Xeno не проверялись отдельно.
+- Безопасность повторного запуска `Start.lua` (закрытие старого окна) не проверялась отдельно.
+- Структура заспавненного моба в `workspace.Enemies` (в дампе папка пустая), новый путь активного квеста вместо `PlayerGui.Main.Quest`, альтернатива `Modules.Net` после ошибки `require`, полные списки `workspace.Map` и `Remotes` (114, в дампе 100), содержимое `player.Data.Stats`/`Stars` — см. `game_map.md` → «Что ещё нужно подтвердить».
 
 ## Решения и почему
 
