@@ -16,6 +16,25 @@ end
 
 local renderSettings
 
+local function buildThemeValues()
+    local list = { "Dark", "Light", "Rose", "Plant", "Red", "Indigo" }
+    if env.SKX and env.SKX.Config and type(env.SKX.Config.Themes) == "table" then
+        list = env.SKX.Config.Themes
+    end
+    local values = {}
+    local entries = {}
+    for _, name in ipairs(list) do
+        local entry = { Title = themeDisplayName(name), Value = name }
+        values[#values + 1] = entry
+        entries[name] = entry
+    end
+    return values, entries
+end
+
+local themeValuesLang = nil
+local themeValues, themeEntries = buildThemeValues()
+themeValuesLang = SKXGetLanguage()
+
 ------------------------------------------------------------------------
 -- Placeholder tabs for upcoming stages
 ------------------------------------------------------------------------
@@ -96,25 +115,20 @@ local LangBtn = InterfaceSection:Button({
     end,
 })
 
-local ThemeBtn = InterfaceSection:Button({
+local ThemeDropdown = InterfaceSection:Dropdown({
     Title = L("settings_theme_title"),
     Desc = L("settings_theme_desc", themeDisplayName(SKXGetTheme())),
     Icon = "palette",
-    Callback = function()
-        local themes = { "Dark", "Light", "Rose", "Plant", "Red", "Indigo" }
-        if env.SKX and env.SKX.Config and type(env.SKX.Config.Themes) == "table" then
-            themes = env.SKX.Config.Themes
+    Values = themeValues,
+    Value = themeEntries[SKXGetTheme()] or themeValues[1],
+    MenuWidth = 180,
+    Callback = function(selected)
+        local key = type(selected) == "table" and selected.Value or selected
+        if type(key) ~= "string" or key == SKXGetTheme() then
+            return
         end
-        local current = SKXGetTheme()
-        local nextTheme = themes[1]
-        for i = 1, #themes do
-            if themes[i] == current then
-                nextTheme = themes[(i % #themes) + 1]
-                break
-            end
-        end
-        if SKXSetTheme(nextTheme) then
-            log("theme changed: " .. tostring(nextTheme))
+        if SKXSetTheme(key) then
+            log("theme changed: " .. tostring(key))
             if renderSettings then
                 renderSettings()
             end
@@ -243,12 +257,27 @@ ConfigStatusPara = ConfigSection:Paragraph({
 })
 
 renderSettings = function()
-    local langName = languageDisplayName(SKXGetLanguage())
-    local themeName = themeDisplayName(SKXGetTheme())
+    local currentLang = SKXGetLanguage()
+    local currentTheme = SKXGetTheme()
+    local langName = languageDisplayName(currentLang)
+    local themeName = themeDisplayName(currentTheme)
     CurrentPara:SetTitle(L("settings_current_title"))
     CurrentPara:SetDesc(L("settings_current_desc", langName, themeName))
     LangBtn:SetDesc(L("settings_lang_desc", langName))
-    ThemeBtn:SetDesc(L("settings_theme_desc", themeName))
+    ThemeDropdown:SetDesc(L("settings_theme_desc", themeName))
+
+    if themeValuesLang ~= currentLang or not themeEntries[currentTheme] then
+        themeValues, themeEntries = buildThemeValues()
+        themeValuesLang = currentLang
+        if type(ThemeDropdown.Refresh) == "function" then
+            pcall(ThemeDropdown.Refresh, ThemeDropdown, themeValues)
+        end
+    end
+    local selectedEntry = themeEntries[currentTheme] or themeValues[1]
+    if selectedEntry and type(ThemeDropdown.Select) == "function" then
+        pcall(ThemeDropdown.Select, ThemeDropdown, selectedEntry)
+    end
+
     renderSettingsStatus()
 end
 
@@ -271,7 +300,7 @@ SKXBindText(function()
     setSectionTitleSafe(ConfigSection, L("settings_config_title"))
 
     LangBtn:SetTitle(L("settings_lang_title"))
-    ThemeBtn:SetTitle(L("settings_theme_title"))
+    ThemeDropdown:SetTitle(L("settings_theme_title"))
 
     ConfigFilePara:SetTitle(L("settings_config_file_title"))
     ConfigFilePara:SetDesc(L("settings_config_file_desc"))
@@ -300,7 +329,7 @@ if env.SKX then
         Elements = {
             CurrentPara = CurrentPara,
             LangBtn = LangBtn,
-            ThemeBtn = ThemeBtn,
+            ThemeDropdown = ThemeDropdown,
             SaveBtn = SaveBtn,
             LoadBtn = LoadBtn,
             ResetBtn = ResetBtn,
