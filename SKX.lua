@@ -505,10 +505,14 @@ local SKX_STRINGS = {
         diag_log_empty = "Пока пусто.",
         diag_check_result_title = "Проверка выполнена",
         diag_check_result_tpl = "Экзекьютор: %s\nФайлы: write=%s read=%s isfile=%s listfiles=%s\nФункций доступно: %d / %d\nФайл: %s",
+        diag_dump_running_title = "Дамп собирается...",
+        diag_dump_running_desc = "Собираю данные и пишу файлы, подожди пару секунд.",
         diag_dump_result_title = "Дамп сохранён",
         diag_dump_result_tpl = "Файлов записано: %d\n%s",
         diag_dump_failed_title = "Дамп не сохранён",
         diag_dump_failed_tpl = "Не удалось записать файлы:\n%s",
+        diag_dump_error_title = "Ошибка дампа",
+        diag_dump_error_tpl = "Ошибка при сборке дампа:\n%s\nПодробности в SKX_diag_error.txt.",
         diag_yes = "да",
         diag_no = "нет",
         diag_write_missing = "writefile недоступен в этом экзекьюторе.",
@@ -545,10 +549,14 @@ local SKX_STRINGS = {
         diag_log_empty = "Empty.",
         diag_check_result_title = "Check complete",
         diag_check_result_tpl = "Executor: %s\nFiles: write=%s read=%s isfile=%s listfiles=%s\nFeatures available: %d / %d\nFile: %s",
+        diag_dump_running_title = "Building dump...",
+        diag_dump_running_desc = "Collecting data and writing files, wait a couple of seconds.",
         diag_dump_result_title = "Dump saved",
         diag_dump_result_tpl = "Files written: %d\n%s",
         diag_dump_failed_title = "Dump failed",
         diag_dump_failed_tpl = "Failed to write files:\n%s",
+        diag_dump_error_title = "Dump error",
+        diag_dump_error_tpl = "Dump failed with an error:\n%s\nDetails in SKX_diag_error.txt.",
         diag_yes = "yes",
         diag_no = "no",
         diag_write_missing = "writefile is not available in this executor.",
@@ -725,6 +733,7 @@ local FILE_EXECUTOR = "SKX_diag_executor.txt"
 local FILE_GAME = "SKX_diag_game.txt"
 local FILE_QUESTS = "SKX_diag_quests.txt"
 local FILE_WORLD = "SKX_diag_world.txt"
+local FILE_ERROR = "SKX_diag_error.txt"
 
 local EXEC_FEATURES = {
     "writefile", "readfile", "isfile", "listfiles", "makefolder", "delfile", "appendfile",
@@ -979,7 +988,34 @@ local function collectSelfCheck()
     }
 end
 
-local function collectQuests()
+-- Requiring a game ModuleScript may yield; never let the dump hang on it.
+local function requireWithTimeout(inst, timeoutSec)
+    if not inst then
+        return false, "instance is missing"
+    end
+    local done, ok, result = false, false, nil
+    local okSpawn, spawnErr = pcall(function()
+        task.spawn(function()
+            local callOk, callRes = pcall(require, inst)
+            ok, result = callOk, callRes
+            done = true
+        end)
+    end)
+    if not okSpawn then
+        return false, tostring(spawnErr)
+    end
+    local timeout = tonumber(timeoutSec) or 3
+    local deadline = os.clock() + timeout
+    while not done and os.clock() < deadline do
+        task.wait(0.05)
+    end
+    if not done then
+        return false, ("require timed out after %.1fs"):format(timeout)
+    end
+    return ok, result
+end
+
+local function collectQuests(timeoutSec)
     local data = { inst = nil, required = false, err = nil, value = nil }
     local inst = RS:FindFirstChild("Quests")
     if not inst then
@@ -995,7 +1031,30 @@ local function collectQuests()
         data.err = "Quests is " .. tostring(inst.ClassName) .. ", not ModuleScript"
         return data
     end
-    local ok, res = pcall(require, inst)
+    local ok, res = requireWithTimeout(inst, timeoutSec or 3)
+    if ok then
+        data.required = true
+        data.value = res
+    else
+        data.err = tostring(res)
+    end
+    return data
+end
+
+local function collectNet(timeoutSec)
+    local data = { inst = nil, required = false, err = nil, value = nil }
+    local Modules = RS:FindFirstChild("Modules")
+    local inst = Modules and Modules:FindFirstChild("Net")
+    data.inst = inst
+    if not inst then
+        data.err = "Modules.Net not found"
+        return data
+    end
+    if inst.ClassName ~= "ModuleScript" then
+        data.err = "Net is " .. tostring(inst.ClassName) .. ", not ModuleScript"
+        return data
+    end
+    local ok, res = requireWithTimeout(inst, timeoutSec or 3)
     if ok then
         data.required = true
         data.value = res
@@ -1110,7 +1169,7 @@ local function addToolList(out, container, label)
     end
 end
 
-local function buildGameText(q)
+local function buildGameText(q, net)
     local out = {}
     addLine(out, "SKX GAME DUMP")
     addLine(out, "time: " .. os.date("%Y-%m-%d %H:%M:%S"))
@@ -1151,37 +1210,39 @@ local function buildGameText(q)
     if Modules then
         addLine(out, "exists: " .. instanceLine(Modules))
         listChildren(out, Modules, 100, "Modules children")
-        local Net = Modules:FindFirstChild("Net")
-        if Net then
-            addLine(out, "Net: " .. instanceLine(Net))
-            local okNet, netVal = pcall(require, Net)
-            addLine(out, "Net require_ok: " .. tostring(okNet))
-            if okNet then
-                if type(netVal) == "table" then
-                    local keys = {}
-                    for k in pairs(netVal) do
-                        keys[#keys + 1] = k
-                    end
-                    table.sort(keys, function(a, b)
-                        return tostring(a) < tostring(b)
-                    end)
-                    addLine(out, "Net keys (" .. tostring(#keys) .. "):")
-                    for i = 1, math.min(#keys, 80) do
-                        local k = keys[i]
-                        local v = netVal[k]
-                        addLine(out, "  - " .. tostring(k) .. " [" .. typeof(v) .. "] " .. valueToString(v))
-                    end
-                else
-                    addLine(out, "Net result: " .. valueToString(netVal))
-                end
-            else
-                addLine(out, "Net require error: " .. tostring(netVal))
-            end
-        else
-            addLine(out, "Modules.Net: MISSING")
-        end
     else
         addLine(out, "ReplicatedStorage.Modules: MISSING")
+    end
+
+    addHeader(out, "Modules.Net")
+    if net and net.inst then
+        addLine(out, "Net: " .. instanceLine(net.inst))
+        addLine(out, "Net require_ok: " .. tostring(net.required))
+        if net.err then
+            addLine(out, "Net require error: " .. tostring(net.err))
+        end
+        if net.required then
+            local netVal = net.value
+            if type(netVal) == "table" then
+                local keys = {}
+                for k in pairs(netVal) do
+                    keys[#keys + 1] = k
+                end
+                table.sort(keys, function(a, b)
+                    return tostring(a) < tostring(b)
+                end)
+                addLine(out, "Net keys (" .. tostring(#keys) .. "):")
+                for i = 1, math.min(#keys, 80) do
+                    local k = keys[i]
+                    local v = netVal[k]
+                    addLine(out, "  - " .. tostring(k) .. " [" .. typeof(v) .. "] " .. valueToString(v))
+                end
+            else
+                addLine(out, "Net result: " .. valueToString(netVal))
+            end
+        end
+    else
+        addLine(out, "Modules.Net: MISSING")
     end
 
     addHeader(out, "Quests (see " .. FILE_QUESTS .. " for the full dump)")
@@ -1199,7 +1260,11 @@ local function buildGameText(q)
             table.sort(keys, function(a, b)
                 return tostring(a) < tostring(b)
             end)
-            addLine(out, "top_level_count: " .. tostring(#keys) .. " | keys: " .. table.concat(keys, ", "))
+            local keyNames = {}
+            for i = 1, #keys do
+                keyNames[i] = tostring(keys[i])
+            end
+            addLine(out, "top_level_count: " .. tostring(#keys) .. " | keys: " .. table.concat(keyNames, ", "))
         end
     else
         addLine(out, "MISSING (Quests not found under ReplicatedStorage)")
@@ -1422,21 +1487,87 @@ local function writeDumpFiles(items)
     return written, failed
 end
 
+local function safePart(label, fn, fallback, errors)
+    local ok, res = pcall(fn)
+    if ok then
+        return res
+    end
+    local err = tostring(res)
+    errors[#errors + 1] = tostring(label) .. ": " .. err
+    SKXLog("ERROR", "dump " .. tostring(label) .. ": " .. err)
+    if type(fallback) == "function" then
+        return fallback(err)
+    end
+    return fallback
+end
+
 local function runDump()
-    local check = collectSelfCheck()
-    local q = collectQuests()
-    local gameText = buildGameText(q)
-    local questText = buildQuestsText(q)
-    local worldText = buildWorldText()
+    local errors = {}
+    local check = safePart("self-check", function()
+        return collectSelfCheck()
+    end, function(err)
+        return {
+            text = "SKX EXECUTOR SELF-CHECK\nself-check error: " .. tostring(err) .. "\n",
+            features = {},
+            available = 0,
+            total = #EXEC_FEATURES,
+            execName = "?",
+            execVer = "",
+            writeOk = false,
+            readOk = false,
+            existsOk = false,
+            listfilesOk = false,
+            wroteFile = false,
+        }
+    end, errors)
+
+    local q = safePart("quests", function()
+        return collectQuests(3)
+    end, function(err)
+        return { inst = RS:FindFirstChild("Quests"), required = false, err = err, value = nil }
+    end, errors)
+
+    local net = safePart("net", function()
+        return collectNet(3)
+    end, function(err)
+        return { inst = nil, required = false, err = err, value = nil }
+    end, errors)
+
+    local gameText = safePart("game", function()
+        return buildGameText(q, net)
+    end, function(err)
+        return "SKX GAME DUMP\nbuild error: " .. tostring(err) .. "\n"
+    end, errors)
+
+    local questText = safePart("quests-text", function()
+        return buildQuestsText(q)
+    end, function(err)
+        return "SKX QUESTS DUMP\nbuild error: " .. tostring(err) .. "\n"
+    end, errors)
+
+    local worldText = safePart("world", function()
+        return buildWorldText()
+    end, function(err)
+        return "SKX WORLD DUMP\nbuild error: " .. tostring(err) .. "\n"
+    end, errors)
+
     local items = {
         { name = FILE_EXECUTOR, content = check.text },
         { name = FILE_GAME, content = gameText },
         { name = FILE_QUESTS, content = questText },
         { name = FILE_WORLD, content = worldText },
     }
+    if #errors > 0 then
+        local errLines = { "SKX DUMP ERRORS", "time: " .. os.date("%Y-%m-%d %H:%M:%S"), "" }
+        for i = 1, #errors do
+            errLines[#errLines + 1] = "- " .. errors[i]
+        end
+        items[#items + 1] = { name = FILE_ERROR, content = table.concat(errLines, "\n") .. "\n" }
+    end
+
     local written, failed = writeDumpFiles(items)
-    log(("dump: written=%d failed=%d"):format(#written, #failed))
-    return { written = written, failed = failed, check = check }
+    log(("dump: written=%d failed=%d errors=%d"):format(#written, #failed, #errors))
+    return { written = written, failed = failed, errors = errors, check = check }
 end
 
 ------------------------------------------------------------------------
@@ -1501,10 +1632,17 @@ local function renderDump()
         DumpOut:SetDesc(L("diag_not_run"))
         return
     end
+    local dumpErrors = lastDump.errors or {}
     if #lastDump.written == 0 then
         local lines = {}
         for i = 1, math.min(#lastDump.failed, 4) do
             lines[#lines + 1] = lastDump.failed[i].name .. ": " .. lastDump.failed[i].error
+        end
+        for i = 1, math.min(#dumpErrors, 4) do
+            lines[#lines + 1] = dumpErrors[i]
+        end
+        if #lines == 0 then
+            lines[1] = L("diag_write_missing")
         end
         DumpOut:SetTitle(L("diag_dump_failed_title"))
         DumpOut:SetDesc(L("diag_dump_failed_tpl", table.concat(lines, "\n")))
@@ -1517,6 +1655,9 @@ local function renderDump()
     for i = 1, #lastDump.failed do
         lines[#lines + 1] = ("! %s: %s"):format(lastDump.failed[i].name, lastDump.failed[i].error)
     end
+    for i = 1, math.min(#dumpErrors, 5) do
+        lines[#lines + 1] = "! " .. dumpErrors[i]
+    end
     DumpOut:SetTitle(L("diag_dump_result_title"))
     DumpOut:SetDesc(L("diag_dump_result_tpl", #lastDump.written, table.concat(lines, "\n")))
 end
@@ -1525,7 +1666,30 @@ local function onCheckClicked()
     if not alive() then
         return
     end
-    lastCheck = collectSelfCheck()
+    local ok, res = pcall(collectSelfCheck)
+    if not alive() then
+        return
+    end
+    if not ok then
+        log("self-check error: " .. tostring(res))
+        if CheckOut then
+            pcall(function()
+                CheckOut:SetTitle(L("diag_dump_error_title"))
+                CheckOut:SetDesc(tostring(res))
+            end)
+        end
+        updateLog()
+        pcall(function()
+            WindUI:Notify({
+                Title = L("diag_dump_error_title"),
+                Content = tostring(res),
+                Duration = 6,
+                Icon = "x",
+            })
+        end)
+        return
+    end
+    lastCheck = res
     renderCheck()
     updateLog()
     pcall(function()
@@ -1542,7 +1706,39 @@ local function onDumpClicked()
     if not alive() then
         return
     end
-    lastDump = runDump()
+    log("dump: started")
+    if DumpOut then
+        pcall(function()
+            DumpOut:SetTitle(L("diag_dump_running_title"))
+            DumpOut:SetDesc(L("diag_dump_running_desc"))
+        end)
+    end
+    local ok, res = pcall(runDump)
+    if not alive() then
+        return
+    end
+    if not ok then
+        log("dump: fatal " .. tostring(res))
+        SKXWriteDump(FILE_ERROR, "SKX DUMP ERROR\n" .. tostring(res) .. "\n")
+        lastDump = { written = {}, failed = {}, errors = { tostring(res) }, check = lastCheck }
+        if DumpOut then
+            pcall(function()
+                DumpOut:SetTitle(L("diag_dump_error_title"))
+                DumpOut:SetDesc(L("diag_dump_error_tpl", tostring(res)))
+            end)
+        end
+        updateLog()
+        pcall(function()
+            WindUI:Notify({
+                Title = L("diag_dump_error_title"),
+                Content = tostring(res),
+                Duration = 6,
+                Icon = "x",
+            })
+        end)
+        return
+    end
+    lastDump = res
     lastCheck = lastDump.check
     renderCheck()
     renderDump()
@@ -1556,9 +1752,14 @@ local function onDumpClicked()
                 Icon = "x",
             })
         else
+            local content = ("%d: %s"):format(#lastDump.written, FILE_GAME .. ", " .. FILE_QUESTS .. ", " .. FILE_WORLD)
+            local dumpErrors = lastDump.errors or {}
+            if #dumpErrors > 0 then
+                content = content .. ("\n! errors: %d (%s)"):format(#dumpErrors, FILE_ERROR)
+            end
             WindUI:Notify({
                 Title = L("diag_dump_result_title"),
-                Content = ("%d: %s"):format(#lastDump.written, FILE_GAME .. ", " .. FILE_QUESTS .. ", " .. FILE_WORLD),
+                Content = content,
                 Duration = 5,
                 Icon = "database",
             })
@@ -1671,7 +1872,7 @@ if env.SKX then
         LastDump = function()
             return lastDump
         end,
-        Files = { FILE_EXECUTOR, FILE_GAME, FILE_QUESTS, FILE_WORLD },
+        Files = { FILE_EXECUTOR, FILE_GAME, FILE_QUESTS, FILE_WORLD, FILE_ERROR },
     }
 end
 

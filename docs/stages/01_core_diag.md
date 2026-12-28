@@ -41,13 +41,15 @@
 
 ## Проверки (команда → результат)
 
-- `pwsh -NoProfile -File tools/build.ps1` → `syntax: OK (4 fragments)`, `built: D:\Projects\OpenCode\Roblox\BloxFruits_SKX\SKX.lua (1677 lines, 55947 bytes)`.
+- `pwsh -NoProfile -File tools/build.ps1` → `syntax: OK (4 fragments)`, `built: D:\Projects\OpenCode\Roblox\BloxFruits_SKX\SKX.lua (1878 lines, 62582 bytes)`.
 - `luau.exe` headless-тест `SKXSerialize` (вложенные таблицы, mixed keys, цикл, обрезка строк) → exit 0, вывод корректный.
 - Сборка этапа 0 подтверждена в Xeno пользователем (см. `00_bootstrap.md`).
 
 ## Подтверждено в игре
 
-- Этап 1 в Xeno ещё не запускался. Ждёт прогона: две вкладки, кнопка языка, «Проверить», «Сделать дамп», файлы `SKX_diag_*.txt` в workspace.
+- Частично: `[VERIFIED: 2026-12-28, Xeno]` кнопка «Проверить» работает, `SKX_diag_executor.txt` создан в `C:\Users\bolte\AppData\Local\Xeno\workspace\` (89 строк, Xeno v1.4.0, `writefile`/`readfile`/`isfile`/`listfiles` доступны, round-trip OK).
+- Кнопка «Сделать дамп» при первом прогоне не дала видимого результата (ошибка внутри callback глушилась WindUI `SafeCallback`).
+- Исправлено: callback обёрнут в `pcall` с показом ошибки в UI/журнале и записью `SKX_diag_error.txt`; каждая часть дампа (`self-check`, `Quests`, `Net`, game/world/quests) изолирована (`safePart`), `require` модулей — с таймаутом 3 с через `requireWithTimeout`; при ошибке части остальные файлы всё равно пишутся; при клике сразу показывается статус «Дамп собирается...». Ждёт повторного прогона в Xeno.
 
 ## Не подтверждено / открытые вопросы
 

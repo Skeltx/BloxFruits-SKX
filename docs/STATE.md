@@ -24,12 +24,14 @@
 ## Что подтверждено в игре
 
 - `[VERIFIED: 2026-12-28, Xeno]` Этап 0: `Start.lua` запускается в Xeno, открывается окно WindUI «SKX Hub» с одной вкладкой `Home` (Build/Session).
+- `[VERIFIED: 2026-12-28, Xeno]` Этап 1 (частично): вкладка «Диагностика» и кнопка «Проверить» работают, `SKX_diag_executor.txt` записан в workspace (Xeno v1.4.0, `writefile`/`readfile`/`isfile`/`listfiles` есть, round-trip OK).
+- Этап 1: «Сделать дамп» не сработала с первого раза — ошибка callback'а глушилась WindUI; исправлено (см. `stages/01_core_diag.md`), ждёт повторного прогона в Xeno.
 - Локально (не игра): все 11 старых вкладок Xeno перенесены в новый Xeno v1.4.0 и синхронизированы в `Tabs\`.
 
 ## Не подтверждено (всё `[UNVERIFIED]`)
 
 - Вся карта игры в [`recon/game_map.md`](recon/game_map.md): пути `CommF_`, `Remotes.Redeem`, `ReplicatedStorage.Quests`, `Modules.Net`, `workspace.Enemies/NPCs/_WorldOrigin`, `player.Data`, `PlayerGui.Main.Quest` и т.д.
-- Этап 1 в Xeno: вкладка «Диагностика», self-check, дампы `SKX_diag_*.txt`, переключатель RU/EN, наличие `writefile`/`readfile`/`isfile`/`listfiles`.
+- Этап 1 в Xeno: дампы `SKX_diag_game/quests/world.txt` (после фикса кнопки «Сделать дамп»), переключатель RU/EN и обновление текстов при смене языка.
 - Повторный запуск `Start.lua` в Xeno и `Window:Destroy()` (защита от двух окон) — не проверялись.
 - Точные строки консоли Xeno при загрузке этапа 0 — не сверялись.
 - Список функций экзекьютора в Xeno (`Drawing`, `getconnections`, `writefile`, `setfpscap`, …).
