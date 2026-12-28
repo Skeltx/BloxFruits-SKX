@@ -2,7 +2,7 @@
 
 Скрипт-хаб для **Blox Fruits** (Roblox) на **WindUI 1.6.53**, запуск через **Xeno**.
 
-> **Статус: v0.1 (stage 0 — bootstrap).** Сейчас есть только окно WindUI с заглушкой.
+> **Статус: v0.2 (stage 1 — core + diagnostics).** Окно WindUI, вкладки «Главная» и «Диагностика» (self-check + дампы `SKX_diag_*.txt`), переключатель RU/EN.
 > Фичи подключаются этапами — актуальный статус и чек-лист в [`docs/STATE.md`](docs/STATE.md).
 
 ## Запуск (Xeno)

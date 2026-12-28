@@ -5,7 +5,7 @@
 
 - **Репо:** `https://github.com/Skeltx/BloxFruits-SKX` (ветка `main`)
 - **Локально:** `D:\Projects\OpenCode\Roblox\BloxFruits_SKX`
-- **Версия в `src/`:** `v0.1` (dev) · **Этап:** 0 завершён, ждёт проверки в Xeno · **Следующий:** 1 — Ядро + диагностика
+- **Версия в `src/`:** `v0.2` (dev) · **Этап:** 1 завершён, ждёт проверки в Xeno · **Следующий:** 2 — UI-каркас (RU/EN, конфиги, темы)
 - **Обновлено:** 2026-12-28
 
 ## Текущий статус
@@ -13,7 +13,7 @@
 | Этап | Файл | Статус | Проверка в Xeno |
 |---|---|---|---|
 | 0. Bootstrap | [`stages/00_bootstrap.md`](stages/00_bootstrap.md) | завершён (сборка + пуш) | **OK** — окно «SKX Hub» с вкладкой Home открылось |
-| 1. Ядро + диагностика | — | не начат | — |
+| 1. Ядро + диагностика | [`stages/01_core_diag.md`](stages/01_core_diag.md) | завершён (сборка + пуш) | **ждёт** — вкладка «Диагностика», кнопки «Проверить» и «Сделать дамп» |
 | 2. UI-каркас (RU/EN, конфиги, темы) | — | не начат | — |
 | 3. Движение и бой | — | не начат | — |
 | 4. Auto Farm | — | не начат | — |
@@ -29,25 +29,20 @@
 ## Не подтверждено (всё `[UNVERIFIED]`)
 
 - Вся карта игры в [`recon/game_map.md`](recon/game_map.md): пути `CommF_`, `Remotes.Redeem`, `ReplicatedStorage.Quests`, `Modules.Net`, `workspace.Enemies/NPCs/_WorldOrigin`, `player.Data`, `PlayerGui.Main.Quest` и т.д.
+- Этап 1 в Xeno: вкладка «Диагностика», self-check, дампы `SKX_diag_*.txt`, переключатель RU/EN, наличие `writefile`/`readfile`/`isfile`/`listfiles`.
 - Повторный запуск `Start.lua` в Xeno и `Window:Destroy()` (защита от двух окон) — не проверялись.
 - Точные строки консоли Xeno при загрузке этапа 0 — не сверялись.
 - Список функций экзекьютора в Xeno (`Drawing`, `getconnections`, `writefile`, `setfpscap`, …).
 
 ## Следующий шаг
 
-1. **Пользователь:** в Xeno на загрузке Blox Fruits (альт-аккаунт) выполнить:
+1. **Пользователь:** в Xeno на загрузке Blox Fruits (альт-аккаунт) выполнить `Start.lua` (как раньше). Ожидаем:
+   - окно WindUI «SKX Hub» с двумя вкладками: «Главная» и «Диагностика» (Home показывает `Сборка v0.2 — этап 1`);
+   - на «Главной» кнопка языка переключает RU/EN;
+   - на «Диагностике» нажать **«Проверить»**, затем **«Сделать дамп»**. Должны появиться файлы `SKX_diag_executor.txt`, `SKX_diag_game.txt`, `SKX_diag_quests.txt`, `SKX_diag_world.txt` в `C:\Users\bolte\AppData\Local\Xeno\workspace\`.
+   - Если ошибка/пустое окно/кнопка не работает — прислать текст из консоли Xeno (или скриншот).
 
-   ```lua
-   loadstring(game:HttpGet("https://raw.githubusercontent.com/Skeltx/BloxFruits-SKX/main/Start.lua"))()
-   ```
-
-   Ожидаем: в консоли Xeno `[SKX] WindUI loaded from ...`, `[SKX] loaded v0.1 (stage 0), place ...`, окно WindUI «SKX Hub» с вкладкой Home. Повторный запуск не должен оставлять два окна.
-   Если ошибка/пустое окно — прислать текст из консоли Xeno (или скриншот).
-
-2. **Агент после подтверждения:** отметить этап 0 как verified в `stages/00_bootstrap.md` и здесь, затем начать **этап 1 — Ядро + диагностика**:
-   - `src/00_boot.lua` расширить (services, util, scheduler, logger, dump-хелперы);
-   - `src/30_diag.lua` + вкладка «Диагностика»: self-check и дампы `SKX_diag_*.txt` в `C:\Users\bolte\AppData\Local\Xeno\workspace\`;
-   - пользователь запускает в Xeno, жмёт Dump; агент читает дампы с диска и фиксирует факты в `recon/game_map.md`.
+2. **Агент после подтверждения:** прочитать `C:\Users\bolte\AppData\Local\Xeno\workspace\SKX_diag_*.txt`, зафиксировать факты в `recon/game_map.md`, отметить этап 1 как verified в `stages/01_core_diag.md` и здесь, затем начать **этап 2 — UI-каркас** (RU/EN, конфиги, темы).
 
 ## Файлы-ориентиры
 

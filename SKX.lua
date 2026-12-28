@@ -4,16 +4,17 @@
 -- ==================== 00_boot.lua ====================
 --[[
     SKX Hub — Blox Fruits
-    v0.1 (dev) — stage 0: bootstrap
-    Fragment 00_boot: services, lifecycle, WindUI shell.
+    v0.2 (dev) — stage 1: core + diagnostics
+    Fragment 00_boot: services, lifecycle, logger, utils, scheduler, dump helpers.
 ]]
 
-local SKX_VERSION = "v0.1"
-local SKX_STAGE = 0
+local SKX_VERSION = "v0.2"
+local SKX_STAGE = 1
+local SKX_DUMP_PREFIX = "SKX_diag_"
 local SKX_PLACES = {
-    [2753915549] = "Sea 1",
-    [4442272183] = "Sea 2",
-    [7449423635] = "Sea 3",
+    [2753915549] = 1,
+    [4442272183] = 2,
+    [7449423635] = 3,
 }
 
 local Players = game:GetService("Players")
@@ -43,8 +44,34 @@ local function alive()
     return env.SKXToken == token
 end
 
+local SKX_LOGS = {}
+local function SKXLog(level, ...)
+    local parts = { ... }
+    for i = 1, #parts do
+        parts[i] = tostring(parts[i])
+    end
+    local msg = table.concat(parts, " ")
+    local line = ("[%s] %s"):format(tostring(level or "INFO"), msg)
+    SKX_LOGS[#SKX_LOGS + 1] = line
+    if #SKX_LOGS > 200 then
+        table.remove(SKX_LOGS, 1)
+    end
+    print("[SKX]", line)
+end
+
 local function log(...)
-    print("[SKX]", ...)
+    SKXLog("INFO", ...)
+end
+
+local function SKXSafe(label, fn, ...)
+    if type(fn) ~= "function" then
+        return false, "not a function"
+    end
+    local ok, a, b = pcall(fn, ...)
+    if not ok then
+        SKXLog("ERROR", tostring(label or "safe"), a)
+    end
+    return ok, a, b
 end
 
 local function fetch(url)
@@ -72,11 +99,177 @@ local function fetch(url)
 end
 
 ------------------------------------------------------------------------
+-- Global lookup (executor functions may live in getgenv() or _G)
+------------------------------------------------------------------------
+local function SKXGlobal(name)
+    if type(name) ~= "string" then
+        return nil
+    end
+    local ok, v = pcall(function()
+        return env[name]
+    end)
+    if ok and v ~= nil then
+        return v
+    end
+    ok, v = pcall(function()
+        return rawget(_G, name)
+    end)
+    if ok and v ~= nil then
+        return v
+    end
+    local gf = rawget(_G, "getfenv") or env.getfenv
+    if type(gf) == "function" then
+        ok, v = pcall(function()
+            local g = gf(0)
+            return g and g[name]
+        end)
+        if ok and v ~= nil then
+            return v
+        end
+    end
+    return nil
+end
+
+------------------------------------------------------------------------
+-- Safe serializer for diagnostics dumps
+------------------------------------------------------------------------
+local function SKXSerialize(value, opts)
+    opts = type(opts) == "table" and opts or {}
+    local maxDepth = tonumber(opts.MaxDepth) or 6
+    local maxItems = tonumber(opts.MaxItems) or 120
+    local maxString = tonumber(opts.MaxString) or 800
+    local indent = opts.Indent ~= false
+    local seen = {}
+
+    local function quote(s)
+        s = s:gsub("\\", "\\\\"):gsub('"', '\\"'):gsub("\r", "\\r"):gsub("\n", "\\n"):gsub("\t", "\\t")
+        return '"' .. s .. '"'
+    end
+
+    local function fmt(v, depth)
+        local tv = typeof(v)
+        if tv == "nil" then
+            return "nil"
+        elseif tv == "boolean" or tv == "number" then
+            return tostring(v)
+        elseif tv == "string" then
+            if #v > maxString then
+                return quote(v:sub(1, maxString) .. ("...<+%d chars>"):format(#v - maxString))
+            end
+            return quote(v)
+        elseif tv == "EnumItem" then
+            return "Enum." .. tostring(v)
+        elseif tv == "Vector2" or tv == "Vector3" or tv == "CFrame" or tv == "UDim2"
+            or tv == "Color3" or tv == "BrickColor" or tv == "Instance" or tv == "RBXScriptSignal" then
+            local ok, s = pcall(tostring, v)
+            return ok and s or ("<" .. tv .. ">")
+        elseif tv == "table" then
+            if seen[v] then
+                return "<cycle>"
+            end
+            if depth >= maxDepth then
+                return "<table depth=" .. tostring(depth) .. ">"
+            end
+            seen[v] = true
+            local keys = {}
+            for k in pairs(v) do
+                keys[#keys + 1] = k
+            end
+            table.sort(keys, function(a, b)
+                local ta, tb = type(a), type(b)
+                if ta ~= tb then
+                    return ta < tb
+                end
+                if ta == "number" or ta == "string" then
+                    return a < b
+                end
+                return tostring(a) < tostring(b)
+            end)
+            local parts = {}
+            local total = #keys
+            for i = 1, total do
+                if i > maxItems then
+                    parts[#parts + 1] = ("... +%d more"):format(total - maxItems)
+                    break
+                end
+                local k = keys[i]
+                local keyStr
+                if type(k) == "string" and k:match("^[%a_][%w_]*$") then
+                    keyStr = k
+                else
+                    keyStr = "[" .. fmt(k, depth + 1) .. "]"
+                end
+                local ok, val = pcall(function()
+                    return v[k]
+                end)
+                parts[#parts + 1] = keyStr .. " = " .. (ok and fmt(val, depth + 1) or "<error reading key>")
+            end
+            seen[v] = nil
+            if indent and #parts > 0 then
+                return "{\n" .. table.concat(parts, ",\n") .. "\n}"
+            end
+            return "{" .. table.concat(parts, ", ") .. "}"
+        else
+            local ok, s = pcall(tostring, v)
+            return ok and tostring(s) or ("<" .. tv .. ">")
+        end
+    end
+
+    local ok, res = pcall(fmt, value, 0)
+    if ok then
+        return tostring(res)
+    end
+    return "<serialize failed: " .. tostring(res) .. ">"
+end
+
+------------------------------------------------------------------------
+-- Dump file helpers (Xeno writefile -> workspace root)
+------------------------------------------------------------------------
+local function SKXWriteDump(filename, content)
+    filename = tostring(filename or (SKX_DUMP_PREFIX .. "dump.txt"))
+    if not filename:match("^SKX_diag_") then
+        filename = SKX_DUMP_PREFIX .. filename
+    end
+    content = type(content) == "string" and content or tostring(content)
+    local writefileFn = SKXGlobal("writefile")
+    if type(writefileFn) ~= "function" then
+        return false, "writefile is not available", filename
+    end
+    local ok, err = pcall(writefileFn, filename, content)
+    if not ok then
+        return false, tostring(err), filename
+    end
+    return true, filename, #content
+end
+
+local function SKXReadDump(filename)
+    local readfileFn = SKXGlobal("readfile")
+    if type(readfileFn) ~= "function" then
+        return false, "readfile is not available"
+    end
+    local ok, data = pcall(readfileFn, filename)
+    if not ok then
+        return false, tostring(data)
+    end
+    return true, data
+end
+
+local function SKXFileExists(filename)
+    local isfileFn = SKXGlobal("isfile")
+    if type(isfileFn) ~= "function" then
+        return false, "isfile is not available"
+    end
+    local ok, res = pcall(isfileFn, filename)
+    return ok and res == true, res
+end
+
+------------------------------------------------------------------------
 -- WindUI 1.6.53 (vendored in this repo; loaded at the ref Start.lua resolved)
 ------------------------------------------------------------------------
 local SKX_REPO = "Skeltx/BloxFruits-SKX"
 local SKX_REF = (type(env.SKXRef) == "string" and env.SKXRef ~= "" and env.SKXRef) or "main"
 local WindUI
+local Window
 
 do
     local rawBase = "https://raw." .. "githubusercontent.com/" .. SKX_REPO .. "/" .. SKX_REF .. "/"
@@ -106,10 +299,342 @@ do
 end
 
 ------------------------------------------------------------------------
--- Window (stage 0 shell)
+-- Scheduler (Heartbeat based, cleaned up on unload)
 ------------------------------------------------------------------------
-local Window = WindUI:CreateWindow({
-    Title = "SKX Hub",
+local SKX_SCHED = {
+    tasks = {},
+    nextId = 0,
+    conn = nil,
+}
+
+local function SKX_StepScheduler(dt)
+    if not alive() then
+        return
+    end
+    local tasks = SKX_SCHED.tasks
+    for i = #tasks, 1, -1 do
+        local t = tasks[i]
+        if t then
+            t.elapsed = t.elapsed + dt
+            if t.elapsed >= t.interval then
+                t.elapsed = 0
+                if t.once then
+                    table.remove(tasks, i)
+                end
+                local ok, err = pcall(t.fn, dt)
+                if not ok then
+                    SKXLog("ERROR", "scheduler task '" .. tostring(t.name) .. "': " .. tostring(err))
+                end
+            end
+        end
+    end
+end
+
+local function SKX_EnsureScheduler()
+    if SKX_SCHED.conn then
+        return true
+    end
+    local ok, conn = pcall(function()
+        return RunService.Heartbeat:Connect(SKX_StepScheduler)
+    end)
+    if ok and conn then
+        SKX_SCHED.conn = conn
+        return true
+    end
+    SKXLog("ERROR", "scheduler connect failed: " .. tostring(conn))
+    return false
+end
+
+local function SKXSchedule(interval, fn, opts)
+    if type(interval) ~= "number" or interval <= 0 then
+        interval = 1
+    end
+    if type(fn) ~= "function" then
+        return nil
+    end
+    opts = type(opts) == "table" and opts or {}
+    SKX_SCHED.nextId = SKX_SCHED.nextId + 1
+    local id = SKX_SCHED.nextId
+    SKX_SCHED.tasks[#SKX_SCHED.tasks + 1] = {
+        id = id,
+        interval = interval,
+        elapsed = opts.Immediate and interval or 0,
+        fn = fn,
+        name = tostring(opts.Name or ("task#" .. tostring(id))),
+        once = opts.Once == true,
+    }
+    SKX_EnsureScheduler()
+    return id
+end
+
+local function SKXEvery(interval, fn, opts)
+    opts = type(opts) == "table" and opts or {}
+    opts.Once = false
+    return SKXSchedule(interval, fn, opts)
+end
+
+local function SKXAfter(delay, fn, opts)
+    opts = type(opts) == "table" and opts or {}
+    opts.Once = true
+    return SKXSchedule(delay, fn, opts)
+end
+
+local function SKXCancel(id)
+    for i = #SKX_SCHED.tasks, 1, -1 do
+        if SKX_SCHED.tasks[i].id == id then
+            table.remove(SKX_SCHED.tasks, i)
+            return true
+        end
+    end
+    return false
+end
+
+------------------------------------------------------------------------
+-- Lifecycle / unload
+------------------------------------------------------------------------
+local SKX_CLEANUPS = {}
+
+local function SKXOnUnload(fn)
+    if type(fn) == "function" then
+        SKX_CLEANUPS[#SKX_CLEANUPS + 1] = fn
+    end
+end
+
+local function unload()
+    if env.SKXToken ~= token then
+        return
+    end
+    env.SKXToken = nil
+
+    if SKX_SCHED.conn then
+        pcall(function()
+            SKX_SCHED.conn:Disconnect()
+        end)
+        SKX_SCHED.conn = nil
+    end
+    SKX_SCHED.tasks = {}
+
+    for i = #SKX_CLEANUPS, 1, -1 do
+        pcall(SKX_CLEANUPS[i])
+    end
+    SKX_CLEANUPS = {}
+
+    if Window then
+        pcall(function()
+            Window:Destroy()
+        end)
+    end
+    Window = nil
+
+    if env.SKXUnload == unload then
+        env.SKXUnload = nil
+    end
+    if env.SKX == nil or env.SKX.Token == token then
+        env.SKX = nil
+    end
+    log("unloaded")
+end
+
+env.SKXUnload = unload
+
+local SKXState = {
+    Version = SKX_VERSION,
+    Stage = SKX_STAGE,
+    Token = token,
+    Unload = unload,
+    Logs = SKX_LOGS,
+    Places = SKX_PLACES,
+    Scheduler = {
+        Every = SKXEvery,
+        After = SKXAfter,
+        Cancel = SKXCancel,
+        Count = function()
+            return #SKX_SCHED.tasks
+        end,
+    },
+    Serialize = SKXSerialize,
+    WriteDump = SKXWriteDump,
+    ReadDump = SKXReadDump,
+    FileExists = SKXFileExists,
+    Safe = SKXSafe,
+    Global = SKXGlobal,
+    OnUnload = SKXOnUnload,
+    Log = SKXLog,
+}
+env.SKX = SKXState
+
+-- ==================== 10_i18n.lua ====================
+--[[
+    Fragment 10_i18n: RU/EN strings and language switch bindings.
+]]
+
+local SKX_LANG_DEFAULT = "ru"
+local SKX_LANG = SKX_LANG_DEFAULT
+local SKX_TEXT_LISTENERS = {}
+
+local SKX_STRINGS = {
+    ru = {
+        window_title = "SKX Hub",
+        tab_home = "Главная",
+        tab_diag = "Диагностика",
+        home_section_title = "SKX Hub — Blox Fruits",
+        home_build_title = "Сборка %s — этап %d",
+        home_build_desc = "Каркас WindUI, ядро и диагностика. Фичи появятся на следующих этапах.",
+        home_session_title = "Сессия",
+        home_session_desc = "Игрок: %s | PlaceId: %d | %s",
+        sea_n = "Море %d",
+        sea_unknown = "не Blox Fruits",
+        home_lang_title = "Язык интерфейса",
+        home_lang_desc = "Сейчас: %s. Нажми, чтобы переключить RU / EN.",
+        lang_name_ru = "Русский",
+        lang_name_en = "English",
+        notify_loaded_content = "Сборка %s загружена",
+        diag_selfcheck_title = "Самопроверка",
+        diag_env_title = "Окружение и экзекьютор",
+        diag_env_desc = "Проверка функций Xeno/экзекьютора и доступа к файлам в workspace.",
+        diag_btn_check = "Проверить",
+        diag_btn_check_desc = "Запускает self-check и пишет SKX_diag_executor.txt.",
+        diag_last_check_title = "Последняя проверка",
+        diag_not_run = "Ещё не запускалось.",
+        diag_dump_title = "Дамп игры",
+        diag_dump_desc = "Собирает Remotes, Quests, enemies/NPCs, player.Data и PlayerGui в SKX_diag_*.txt (workspace Xeno).",
+        diag_btn_dump = "Сделать дамп",
+        diag_btn_dump_desc = "Пишет SKX_diag_executor/game/quests/world.txt в workspace.",
+        diag_last_dump_title = "Последний дамп",
+        diag_log_title = "Журнал",
+        diag_log_empty = "Пока пусто.",
+        diag_check_result_title = "Проверка выполнена",
+        diag_check_result_tpl = "Экзекьютор: %s\nФайлы: write=%s read=%s isfile=%s listfiles=%s\nФункций доступно: %d / %d\nФайл: %s",
+        diag_dump_result_title = "Дамп сохранён",
+        diag_dump_result_tpl = "Файлов записано: %d\n%s",
+        diag_dump_failed_title = "Дамп не сохранён",
+        diag_dump_failed_tpl = "Не удалось записать файлы:\n%s",
+        diag_yes = "да",
+        diag_no = "нет",
+        diag_write_missing = "writefile недоступен в этом экзекьюторе.",
+    },
+    en = {
+        window_title = "SKX Hub",
+        tab_home = "Home",
+        tab_diag = "Diagnostics",
+        home_section_title = "SKX Hub — Blox Fruits",
+        home_build_title = "Build %s — stage %d",
+        home_build_desc = "WindUI shell, core and diagnostics. Features arrive in the next stages.",
+        home_session_title = "Session",
+        home_session_desc = "Player: %s | PlaceId: %d | %s",
+        sea_n = "Sea %d",
+        sea_unknown = "not Blox Fruits",
+        home_lang_title = "Interface language",
+        home_lang_desc = "Current: %s. Click to switch RU / EN.",
+        lang_name_ru = "Russian",
+        lang_name_en = "English",
+        notify_loaded_content = "Build %s loaded",
+        diag_selfcheck_title = "Self-check",
+        diag_env_title = "Environment & executor",
+        diag_env_desc = "Checks Xeno/executor functions and workspace file access.",
+        diag_btn_check = "Run check",
+        diag_btn_check_desc = "Runs self-check and writes SKX_diag_executor.txt.",
+        diag_last_check_title = "Last check",
+        diag_not_run = "Not run yet.",
+        diag_dump_title = "Game dump",
+        diag_dump_desc = "Collects Remotes, Quests, enemies/NPCs, player.Data and PlayerGui into SKX_diag_*.txt (Xeno workspace).",
+        diag_btn_dump = "Create dump",
+        diag_btn_dump_desc = "Writes SKX_diag_executor/game/quests/world.txt to workspace.",
+        diag_last_dump_title = "Last dump",
+        diag_log_title = "Log",
+        diag_log_empty = "Empty.",
+        diag_check_result_title = "Check complete",
+        diag_check_result_tpl = "Executor: %s\nFiles: write=%s read=%s isfile=%s listfiles=%s\nFeatures available: %d / %d\nFile: %s",
+        diag_dump_result_title = "Dump saved",
+        diag_dump_result_tpl = "Files written: %d\n%s",
+        diag_dump_failed_title = "Dump failed",
+        diag_dump_failed_tpl = "Failed to write files:\n%s",
+        diag_yes = "yes",
+        diag_no = "no",
+        diag_write_missing = "writefile is not available in this executor.",
+    },
+}
+
+local function L(key, ...)
+    local langTable = SKX_STRINGS[SKX_LANG] or SKX_STRINGS[SKX_LANG_DEFAULT]
+    local s = langTable[key]
+    if s == nil then
+        s = SKX_STRINGS[SKX_LANG_DEFAULT][key]
+    end
+    if s == nil then
+        return tostring(key)
+    end
+    if select("#", ...) > 0 then
+        local ok, res = pcall(string.format, s, ...)
+        if ok then
+            return res
+        end
+    end
+    return s
+end
+
+local function SKXGetLanguage()
+    return SKX_LANG
+end
+
+local function SKXBindText(fn)
+    if type(fn) ~= "function" then
+        return
+    end
+    SKX_TEXT_LISTENERS[#SKX_TEXT_LISTENERS + 1] = fn
+    pcall(fn, SKX_LANG)
+end
+
+local function SKXSetLanguage(lang)
+    if type(lang) ~= "string" then
+        return false
+    end
+    lang = lang:lower()
+    if not SKX_STRINGS[lang] or lang == SKX_LANG then
+        return false
+    end
+    SKX_LANG = lang
+    if env.SKX then
+        env.SKX.Lang = SKX_LANG
+    end
+    for i = 1, #SKX_TEXT_LISTENERS do
+        pcall(SKX_TEXT_LISTENERS[i], SKX_LANG)
+    end
+    return true
+end
+
+if env.SKX then
+    env.SKX.Lang = SKX_LANG
+    env.SKX.SetLanguage = SKXSetLanguage
+    env.SKX.GetLanguage = SKXGetLanguage
+    env.SKX.BindText = SKXBindText
+end
+
+-- ==================== 20_home.lua ====================
+--[[
+    Fragment 20_home: WindUI window shell + Home tab.
+]]
+
+local function SKXSetTabTitle(tab, text)
+    if not tab then
+        return
+    end
+    tab.Title = text
+    pcall(function()
+        local main = tab.UIElements and tab.UIElements.Main
+        if not main then
+            return
+        end
+        local frame = main:FindFirstChild("Frame")
+        local label = frame and frame:FindFirstChild("TextLabel")
+        if label then
+            label.Text = text
+        end
+    end)
+end
+
+Window = WindUI:CreateWindow({
+    Title = L("window_title"),
     Author = "by Skeltx",
     Folder = "Skeltx",
     Icon = "skull",
@@ -123,69 +648,1030 @@ local Window = WindUI:CreateWindow({
     HideSearchBar = false,
 })
 
-local HomeTab = Window:Tab({ Title = "Home", Icon = "layout-dashboard" })
+if env.SKX then
+    env.SKX.Window = Window
+    env.SKX.WindUI = WindUI
+end
+
+local HomeTab = Window:Tab({ Title = L("tab_home"), Icon = "layout-dashboard" })
 local IntroSection = HomeTab:Section({
-    Title = "SKX Hub — Blox Fruits",
+    Title = L("home_section_title"),
     Icon = "skull",
     Box = true,
     BoxBorder = true,
     Opened = true,
 })
 
-IntroSection:Paragraph({
-    Title = ("Build %s — stage %d"):format(SKX_VERSION, SKX_STAGE),
-    Desc = "Stage 0: WindUI shell. Diagnostics and feature modules arrive in the next stages.",
+local BuildPara = IntroSection:Paragraph({
+    Title = L("home_build_title", SKX_VERSION, SKX_STAGE),
+    Desc = L("home_build_desc"),
 })
+
 IntroSection:Divider()
 
-local seaName = SKX_PLACES[game.PlaceId]
-IntroSection:Paragraph({
-    Title = "Session",
-    Desc = ("Player: %s | PlaceId: %d%s"):format(
-        LP and LP.Name or "?",
-        game.PlaceId,
-        seaName and (" (" .. seaName .. ")") or " (not Blox Fruits)"
-    ),
+local SessionPara = IntroSection:Paragraph({
+    Title = L("home_session_title"),
+    Desc = L("home_session_desc", LP and LP.Name or "?", game.PlaceId, L("sea_unknown")),
 })
 
-------------------------------------------------------------------------
--- Lifecycle
-------------------------------------------------------------------------
-local function unload()
-    if env.SKXToken ~= token then
-        return
-    end
-    env.SKXToken = nil
-    pcall(function()
-        Window:Destroy()
-    end)
-    if env.SKXUnload == unload then
-        env.SKXUnload = nil
-    end
-    if env.SKX == nil or env.SKX.Token == token then
-        env.SKX = nil
-    end
-    log("unloaded")
-end
+IntroSection:Divider()
 
-env.SKXUnload = unload
-env.SKX = {
-    Version = SKX_VERSION,
-    Stage = SKX_STAGE,
-    Token = token,
-    Window = Window,
-    WindUI = WindUI,
-    Unload = unload,
-}
+local LangButton = IntroSection:Button({
+    Title = L("home_lang_title"),
+    Desc = L("home_lang_desc", L("lang_name_ru")),
+    Icon = "languages",
+    Callback = function()
+        if SKXGetLanguage() == "ru" then
+            SKXSetLanguage("en")
+        else
+            SKXSetLanguage("ru")
+        end
+    end,
+})
+
+SKXBindText(function()
+    SKXSetTabTitle(HomeTab, L("tab_home"))
+    BuildPara:SetTitle(L("home_build_title", SKX_VERSION, SKX_STAGE))
+    BuildPara:SetDesc(L("home_build_desc"))
+    SessionPara:SetTitle(L("home_session_title"))
+    local seaNum = SKX_PLACES[game.PlaceId]
+    local seaText = seaNum and L("sea_n", seaNum) or L("sea_unknown")
+    SessionPara:SetDesc(L("home_session_desc", LP and LP.Name or "?", game.PlaceId, seaText))
+    LangButton:SetTitle(L("home_lang_title"))
+    local langKey = SKXGetLanguage() == "ru" and "lang_name_ru" or "lang_name_en"
+    LangButton:SetDesc(L("home_lang_desc", L(langKey)))
+end)
 
 pcall(function()
     WindUI:Notify({
-        Title = "SKX Hub",
-        Content = ("Build %s loaded"):format(SKX_VERSION),
+        Title = L("window_title"),
+        Content = L("notify_loaded_content", SKX_VERSION),
         Duration = 4,
         Icon = "skull",
     })
 end)
 
 log(("loaded %s (stage %d), place %d"):format(SKX_VERSION, SKX_STAGE, game.PlaceId))
+
+-- ==================== 30_diag.lua ====================
+--[[
+    Fragment 30_diag: self-check + dumps (SKX_diag_*.txt) + Diagnostics tab.
+    Output files go to Xeno workspace (writefile relative path).
+]]
+
+local Workspace = game:GetService("Workspace")
+
+local FILE_EXECUTOR = "SKX_diag_executor.txt"
+local FILE_GAME = "SKX_diag_game.txt"
+local FILE_QUESTS = "SKX_diag_quests.txt"
+local FILE_WORLD = "SKX_diag_world.txt"
+
+local EXEC_FEATURES = {
+    "writefile", "readfile", "isfile", "listfiles", "makefolder", "delfile", "appendfile",
+    "getgenv", "getrenv", "getsenv", "getgc", "getreg", "getrawmetatable", "setreadonly", "isreadonly",
+    "hookmetamethod", "hookfunction", "newcclosure", "getnamecallmethod", "setnamecallmethod",
+    "getconnections", "firesignal", "fireclickdetector", "firetouchinterest", "fireproximityprompt",
+    "Drawing", "sethiddenproperty", "gethiddenproperty", "setsimulationradius", "setfpscap",
+    "gethui", "protectgui", "syn", "http", "request", "http_request", "getcustomasset",
+    "queue_on_teleport", "setclipboard", "toclipboard", "identifyexecutor", "getexecutorname",
+    "isnetworkowner", "clr", "clear", "checkcaller", "iscclosure", "islclosure", "decompile",
+    "getcallingscript", "getscriptbytecode", "getloadedmodules", "getnilinstances",
+    "setthreadidentity", "getthreadidentity", "getinitiator", "getinstances", "getactors",
+    "getmemory", "getfpscap", "getfps", "setclipboard",
+}
+
+------------------------------------------------------------------------
+-- Helpers
+------------------------------------------------------------------------
+local function addLine(out, s)
+    out[#out + 1] = tostring(s or "")
+end
+
+local function addHeader(out, title)
+    out[#out + 1] = ""
+    out[#out + 1] = "=== " .. tostring(title) .. " ==="
+end
+
+local function yn(flag)
+    return flag and L("diag_yes") or L("diag_no")
+end
+
+local function safeGet(obj, prop)
+    if obj == nil then
+        return nil
+    end
+    local ok, v = pcall(function()
+        return obj[prop]
+    end)
+    if ok then
+        return v
+    end
+    return nil
+end
+
+local function valueToString(v)
+    local tv = typeof(v)
+    if tv == "nil" or tv == "string" or tv == "number" or tv == "boolean" then
+        return tostring(v)
+    end
+    return SKXSerialize(v, { MaxDepth = 2, MaxItems = 12, MaxString = 200, Indent = false })
+end
+
+local function instanceLine(inst)
+    local okName, name = pcall(function()
+        return inst.Name
+    end)
+    local okCls, cls = pcall(function()
+        return inst.ClassName
+    end)
+    local okFull, full = pcall(function()
+        return inst:GetFullName()
+    end)
+    return (okName and name or "?") .. " [" .. (okCls and cls or "?") .. "] path=" .. (okFull and full or "?")
+end
+
+local function listChildren(out, inst, limit, label)
+    addHeader(out, label or "children")
+    if not inst then
+        addLine(out, "(missing)")
+        return
+    end
+    local ok, children = pcall(function()
+        return inst:GetChildren()
+    end)
+    if not ok then
+        addLine(out, "GetChildren error: " .. tostring(children))
+        return
+    end
+    addLine(out, ("count: %d"):format(#children))
+    local maxN = math.min(#children, limit or 100)
+    for i = 1, maxN do
+        local c = children[i]
+        local extra = ""
+        local okVal, val = pcall(function()
+            if c:IsA("ValueBase") then
+                return c.Value
+            end
+            return nil
+        end)
+        if okVal and val ~= nil then
+            extra = " Value=" .. valueToString(val)
+        end
+        addLine(out, ("  - %s%s"):format(instanceLine(c), extra))
+    end
+    if #children > maxN then
+        addLine(out, ("  ... +%d more"):format(#children - maxN))
+    end
+end
+
+local function findDescendantsNamed(root, target, limit)
+    local found = {}
+    if not root then
+        return found
+    end
+    local ok, desc = pcall(function()
+        return root:GetDescendants()
+    end)
+    if not ok then
+        return found
+    end
+    for _, d in ipairs(desc) do
+        if d.Name == target then
+            found[#found + 1] = d
+            if #found >= (limit or 10) then
+                break
+            end
+        end
+    end
+    return found
+end
+
+local function getExecutorInfo()
+    local name, ver = "?", ""
+    local fn = SKXGlobal("identifyexecutor") or SKXGlobal("getexecutorname")
+    if type(fn) == "function" then
+        local ok, a, b = pcall(fn)
+        if ok and a ~= nil then
+            name = tostring(a)
+        end
+        if ok and b ~= nil then
+            ver = tostring(b)
+        end
+    end
+    return name, ver
+end
+
+local function collectSelfCheck()
+    local features = {}
+    local available = 0
+    for _, name in ipairs(EXEC_FEATURES) do
+        local v = SKXGlobal(name)
+        local present = v ~= nil and v ~= false
+        features[name] = present
+        if present then
+            available = available + 1
+        end
+    end
+
+    local execName, execVer = getExecutorInfo()
+    local writefileFn = SKXGlobal("writefile")
+    local readfileFn = SKXGlobal("readfile")
+    local isfileFn = SKXGlobal("isfile")
+    local listfilesFn = SKXGlobal("listfiles")
+    local makefolderFn = SKXGlobal("makefolder")
+    local delfileFn = SKXGlobal("delfile")
+
+    local synOk, synReq = pcall(function()
+        return syn and syn.request
+    end)
+    local httpOk, httpReq = pcall(function()
+        return http and http.request
+    end)
+
+    local out = {}
+    addLine(out, "SKX EXECUTOR SELF-CHECK")
+    addLine(out, "time: " .. os.date("%Y-%m-%d %H:%M:%S"))
+    addLine(out, "build: " .. SKX_VERSION .. " (stage " .. tostring(SKX_STAGE) .. ")")
+    addLine(out, "executor: " .. execName .. ((execVer ~= "" and (" " .. execVer)) or ""))
+    addLine(out, "placeId: " .. tostring(game.PlaceId))
+    addLine(out, "jobId: " .. tostring(game.JobId))
+    addLine(out, "player: " .. tostring(LP and LP.Name or "?"))
+    addLine(out, "")
+    addLine(out, "--- functions ---")
+    for _, name in ipairs(EXEC_FEATURES) do
+        addLine(out, name .. " = " .. tostring(features[name]))
+    end
+    addLine(out, "")
+    addLine(out, "--- request alternatives ---")
+    addLine(out, "request = " .. tostring(type(SKXGlobal("request")) == "function"))
+    addLine(out, "http_request = " .. tostring(type(SKXGlobal("http_request")) == "function"))
+    addLine(out, "syn.request = " .. tostring(synOk and type(synReq) == "function"))
+    addLine(out, "http.request = " .. tostring(httpOk and type(httpReq) == "function"))
+    addLine(out, "")
+    addLine(out, "--- file test ---")
+    addLine(out, "writefile function = " .. tostring(type(writefileFn) == "function"))
+    addLine(out, "readfile function = " .. tostring(type(readfileFn) == "function"))
+    addLine(out, "isfile function = " .. tostring(type(isfileFn) == "function"))
+    addLine(out, "listfiles function = " .. tostring(type(listfilesFn) == "function"))
+    addLine(out, "makefolder function = " .. tostring(type(makefolderFn) == "function"))
+    addLine(out, "delfile function = " .. tostring(type(delfileFn) == "function"))
+
+    local baseText = table.concat(out, "\n") .. "\n"
+    local writeOk, writeErr = false, nil
+    local readOk, readErr, existsOk = false, nil, false
+
+    if type(writefileFn) == "function" then
+        local ok, err = pcall(writefileFn, FILE_EXECUTOR, baseText)
+        writeOk = ok
+        if not ok then
+            writeErr = tostring(err)
+        end
+    else
+        writeErr = "writefile is not available"
+    end
+
+    if type(isfileFn) == "function" then
+        local ok, res = pcall(isfileFn, FILE_EXECUTOR)
+        existsOk = ok and res == true
+    end
+
+    if type(readfileFn) == "function" and writeOk then
+        local ok, data = pcall(readfileFn, FILE_EXECUTOR)
+        if not ok then
+            readErr = tostring(data)
+        elseif type(data) ~= "string" then
+            readErr = "readfile returned " .. typeof(data)
+        elseif data ~= baseText then
+            readErr = ("content mismatch (%d vs %d bytes)"):format(#data, #baseText)
+        else
+            readOk = true
+        end
+    elseif not writeOk then
+        readErr = "skipped: write failed"
+    end
+
+    addLine(out, "writefile_ok = " .. tostring(writeOk) .. (writeErr and (" (" .. tostring(writeErr) .. ")") or ""))
+    addLine(out, "isfile_after_write = " .. tostring(existsOk))
+    addLine(out, "readfile_roundtrip = " .. tostring(readOk) .. (readErr and (" (" .. tostring(readErr) .. ")") or ""))
+    addLine(out, "file = " .. FILE_EXECUTOR)
+    local finalText = table.concat(out, "\n") .. "\n"
+    if writeOk then
+        local wOk, _, wSize = SKXWriteDump(FILE_EXECUTOR, finalText)
+        if wOk then
+            log(("self-check saved: %s (%d bytes)"):format(FILE_EXECUTOR, wSize or #finalText))
+        end
+    end
+
+    return {
+        text = finalText,
+        features = features,
+        available = available,
+        total = #EXEC_FEATURES,
+        execName = execName,
+        execVer = execVer,
+        writeOk = writeOk,
+        readOk = readOk,
+        existsOk = existsOk,
+        listfilesOk = type(listfilesFn) == "function",
+        wroteFile = writeOk,
+        writeErr = writeErr,
+        readErr = readErr,
+    }
+end
+
+local function collectQuests()
+    local data = { inst = nil, required = false, err = nil, value = nil }
+    local inst = RS:FindFirstChild("Quests")
+    if not inst then
+        local found = findDescendantsNamed(RS, "Quests", 5)
+        inst = found[1]
+    end
+    data.inst = inst
+    if not inst then
+        data.err = "Quests not found under ReplicatedStorage"
+        return data
+    end
+    if inst.ClassName ~= "ModuleScript" then
+        data.err = "Quests is " .. tostring(inst.ClassName) .. ", not ModuleScript"
+        return data
+    end
+    local ok, res = pcall(require, inst)
+    if ok then
+        data.required = true
+        data.value = res
+    else
+        data.err = tostring(res)
+    end
+    return data
+end
+
+local function buildQuestsText(q)
+    local out = {}
+    addLine(out, "SKX QUESTS DUMP")
+    addLine(out, "time: " .. os.date("%Y-%m-%d %H:%M:%S"))
+    addHeader(out, "module")
+    if q.inst then
+        addLine(out, instanceLine(q.inst))
+    else
+        addLine(out, "(Quests not found)")
+    end
+    addLine(out, "require_ok: " .. tostring(q.required))
+    if q.err then
+        addLine(out, "error: " .. tostring(q.err))
+    end
+
+    if q.required and type(q.value) == "table" then
+        local keys = {}
+        for k in pairs(q.value) do
+            keys[#keys + 1] = k
+        end
+        table.sort(keys, function(a, b)
+            return tostring(a) < tostring(b)
+        end)
+        addHeader(out, "summary")
+        addLine(out, "top_level_count: " .. tostring(#keys))
+        for _, k in ipairs(keys) do
+            local v = q.value[k]
+            local line = "- " .. tostring(k) .. " [" .. typeof(v) .. "]"
+            if type(v) == "table" then
+                local n = 0
+                local firstIdx, lastIdx = nil, nil
+                for ik in pairs(v) do
+                    n = n + 1
+                    if type(ik) == "number" then
+                        if firstIdx == nil or ik < firstIdx then firstIdx = ik end
+                        if lastIdx == nil or ik > lastIdx then lastIdx = ik end
+                    end
+                end
+                line = line .. " entries=" .. tostring(n)
+                if firstIdx then
+                    line = line .. " numeric_range=" .. tostring(firstIdx) .. ".." .. tostring(lastIdx)
+                end
+            elseif type(v) ~= "function" then
+                line = line .. " = " .. valueToString(v)
+            end
+            addLine(out, line)
+        end
+        addHeader(out, "full_dump")
+        local dump = SKXSerialize(q.value, { MaxDepth = 12, MaxItems = 1000, MaxString = 1000 })
+        if #dump > 600000 then
+            dump = dump:sub(1, 600000) .. "\n...<truncated at 600000 chars>"
+        end
+        addLine(out, dump)
+    elseif q.required then
+        addLine(out, "require result: " .. SKXSerialize(q.value, { MaxDepth = 4, MaxItems = 100, Indent = false }))
+    end
+    return table.concat(out, "\n") .. "\n"
+end
+
+local function addToolList(out, container, label)
+    addHeader(out, label)
+    if not container then
+        addLine(out, "(missing)")
+        return
+    end
+    local ok, children = pcall(function()
+        return container:GetChildren()
+    end)
+    if not ok then
+        addLine(out, "GetChildren error: " .. tostring(children))
+        return
+    end
+    addLine(out, ("count: %d"):format(#children))
+    for _, item in ipairs(children) do
+        local bits = { instanceLine(item) }
+        local okTip, tip = pcall(function()
+            return item.ToolTip
+        end)
+        if okTip and tip ~= nil then
+            bits[#bits + 1] = "ToolTip=" .. tostring(tip)
+        end
+        local okAttr, attrs = pcall(function()
+            return item:GetAttributes()
+        end)
+        if okAttr and type(attrs) == "table" then
+            local keys = {}
+            for k in pairs(attrs) do
+                keys[#keys + 1] = k
+            end
+            table.sort(keys, function(a, b)
+                return tostring(a) < tostring(b)
+            end)
+            local shown = math.min(#keys, 12)
+            for i = 1, shown do
+                local k = keys[i]
+                bits[#bits + 1] = tostring(k) .. "=" .. valueToString(attrs[k])
+            end
+            if #keys > shown then
+                bits[#bits + 1] = ("+%d attrs"):format(#keys - shown)
+            end
+        end
+        addLine(out, "  - " .. table.concat(bits, " | "))
+    end
+end
+
+local function buildGameText(q)
+    local out = {}
+    addLine(out, "SKX GAME DUMP")
+    addLine(out, "time: " .. os.date("%Y-%m-%d %H:%M:%S"))
+    addLine(out, "build: " .. SKX_VERSION .. " (stage " .. tostring(SKX_STAGE) .. ")")
+    addLine(out, "placeId: " .. tostring(game.PlaceId) .. " (" .. tostring(game.PlaceVersion or "?") .. ")")
+    addLine(out, "jobId: " .. tostring(game.JobId))
+    addLine(out, "player: " .. tostring(LP and LP.Name or "?") .. " (" .. tostring(LP and LP.UserId or "?") .. ")")
+
+    listChildren(out, RS, 100, "ReplicatedStorage children")
+
+    local Remotes = RS:FindFirstChild("Remotes")
+    addHeader(out, "Remotes")
+    if Remotes then
+        addLine(out, "exists: " .. instanceLine(Remotes))
+        listChildren(out, Remotes, 100, "Remotes children")
+    else
+        addLine(out, "ReplicatedStorage.Remotes: MISSING")
+    end
+    local CommF = Remotes and Remotes:FindFirstChild("CommF_")
+    if not CommF then
+        local found = findDescendantsNamed(RS, "CommF_", 5)
+        CommF = found[1]
+    end
+    if CommF then
+        addLine(out, "CommF_: " .. instanceLine(CommF))
+    else
+        addLine(out, "CommF_: MISSING")
+        local found = findDescendantsNamed(game, "CommF_", 5)
+        for _, d in ipairs(found) do
+            addLine(out, "CommF_ candidate: " .. instanceLine(d))
+        end
+    end
+    local Redeem = Remotes and Remotes:FindFirstChild("Redeem")
+    addLine(out, "Redeem: " .. (Redeem and instanceLine(Redeem) or "MISSING"))
+
+    local Modules = RS:FindFirstChild("Modules")
+    addHeader(out, "Modules")
+    if Modules then
+        addLine(out, "exists: " .. instanceLine(Modules))
+        listChildren(out, Modules, 100, "Modules children")
+        local Net = Modules:FindFirstChild("Net")
+        if Net then
+            addLine(out, "Net: " .. instanceLine(Net))
+            local okNet, netVal = pcall(require, Net)
+            addLine(out, "Net require_ok: " .. tostring(okNet))
+            if okNet then
+                if type(netVal) == "table" then
+                    local keys = {}
+                    for k in pairs(netVal) do
+                        keys[#keys + 1] = k
+                    end
+                    table.sort(keys, function(a, b)
+                        return tostring(a) < tostring(b)
+                    end)
+                    addLine(out, "Net keys (" .. tostring(#keys) .. "):")
+                    for i = 1, math.min(#keys, 80) do
+                        local k = keys[i]
+                        local v = netVal[k]
+                        addLine(out, "  - " .. tostring(k) .. " [" .. typeof(v) .. "] " .. valueToString(v))
+                    end
+                else
+                    addLine(out, "Net result: " .. valueToString(netVal))
+                end
+            else
+                addLine(out, "Net require error: " .. tostring(netVal))
+            end
+        else
+            addLine(out, "Modules.Net: MISSING")
+        end
+    else
+        addLine(out, "ReplicatedStorage.Modules: MISSING")
+    end
+
+    addHeader(out, "Quests (see " .. FILE_QUESTS .. " for the full dump)")
+    if q.inst then
+        addLine(out, instanceLine(q.inst))
+        addLine(out, "require_ok: " .. tostring(q.required))
+        if q.err then
+            addLine(out, "error: " .. tostring(q.err))
+        end
+        if q.required and type(q.value) == "table" then
+            local keys = {}
+            for k in pairs(q.value) do
+                keys[#keys + 1] = k
+            end
+            table.sort(keys, function(a, b)
+                return tostring(a) < tostring(b)
+            end)
+            addLine(out, "top_level_count: " .. tostring(#keys) .. " | keys: " .. table.concat(keys, ", "))
+        end
+    else
+        addLine(out, "MISSING (Quests not found under ReplicatedStorage)")
+    end
+
+    addLine(out, "")
+    addHeader(out, "LocalPlayer")
+    if LP then
+        addLine(out, "Name: " .. tostring(LP.Name) .. " | UserId: " .. tostring(LP.UserId))
+        addLine(out, "Neutral: " .. valueToString(safeGet(LP, "Neutral")))
+        local okTeam, team = pcall(function()
+            return LP.Team and LP.Team.Name or nil
+        end)
+        addLine(out, "Team: " .. tostring(okTeam and team or "?"))
+        local okChar, char = pcall(function()
+            return LP.Character
+        end)
+        addLine(out, "Character: " .. (okChar and char and instanceLine(char) or "nil"))
+        if okChar and char then
+            local okRoot, root = pcall(function()
+                return char:FindFirstChild("HumanoidRootPart")
+            end)
+            if okRoot and root then
+                addLine(out, "CFrame: " .. tostring(safeGet(root, "CFrame")))
+            end
+        end
+
+        addHeader(out, "LocalPlayer children")
+        local okLpc, lpc = pcall(function()
+            return LP:GetChildren()
+        end)
+        if okLpc then
+            for _, c in ipairs(lpc) do
+                local extra = ""
+                local okV, v = pcall(function()
+                    if c:IsA("ValueBase") then
+                        return c.Value
+                    end
+                    return nil
+                end)
+                if okV and v ~= nil then
+                    extra = " Value=" .. valueToString(v)
+                end
+                addLine(out, "  - " .. instanceLine(c) .. extra)
+            end
+        end
+
+        local Data = LP:FindFirstChild("Data")
+        addHeader(out, "LocalPlayer.Data")
+        if Data then
+            addLine(out, "exists: " .. instanceLine(Data))
+            listChildren(out, Data, 100, "Data children")
+        else
+            addLine(out, "(missing)")
+        end
+
+        addToolList(out, LP:FindFirstChild("Backpack"), "Backpack")
+        addToolList(out, okChar and char or nil, "Character children (tools etc.)")
+
+        local PG = LP:FindFirstChild("PlayerGui")
+        addHeader(out, "PlayerGui")
+        if PG then
+            addLine(out, "exists: " .. instanceLine(PG))
+            listChildren(out, PG, 100, "PlayerGui children")
+            local Main = PG:FindFirstChild("Main")
+            if Main then
+                addLine(out, "Main: " .. instanceLine(Main))
+                listChildren(out, Main, 100, "PlayerGui.Main children")
+                local Quest = Main:FindFirstChild("Quest")
+                if Quest then
+                    addLine(out, "Quest: " .. instanceLine(Quest))
+                    addLine(out, "Quest.Visible: " .. valueToString(safeGet(Quest, "Visible")))
+                    local okTitle, title = pcall(function()
+                        return Quest.Container.QuestTitle.Title.Text
+                    end)
+                    addLine(out, "Quest title: " .. (okTitle and tostring(title) or "?"))
+                    local okDesc, desc = pcall(function()
+                        return Quest.Container.QuestTitle.Desc.Text
+                    end)
+                    addLine(out, "Quest desc: " .. (okDesc and tostring(desc) or "?"))
+                else
+                    addLine(out, "PlayerGui.Main.Quest: MISSING")
+                end
+                local ChooseTeam = Main:FindFirstChild("ChooseTeam")
+                addLine(out, "ChooseTeam: " .. (ChooseTeam and instanceLine(ChooseTeam) or "MISSING"))
+            else
+                addLine(out, "PlayerGui.Main: MISSING")
+            end
+        else
+            addLine(out, "LocalPlayer.PlayerGui: MISSING")
+        end
+    else
+        addLine(out, "(LocalPlayer is nil)")
+    end
+    return table.concat(out, "\n") .. "\n"
+end
+
+local function buildWorldText()
+    local out = {}
+    addLine(out, "SKX WORLD DUMP")
+    addLine(out, "time: " .. os.date("%Y-%m-%d %H:%M:%S"))
+    addLine(out, "placeId: " .. tostring(game.PlaceId))
+
+    listChildren(out, Workspace, 100, "Workspace children")
+
+    local Enemies = Workspace:FindFirstChild("Enemies")
+    addHeader(out, "Workspace.Enemies")
+    if Enemies then
+        addLine(out, "exists: " .. instanceLine(Enemies))
+        local ok, children = pcall(function()
+            return Enemies:GetChildren()
+        end)
+        if ok then
+            addLine(out, ("count: %d"):format(#children))
+            for i = 1, math.min(#children, 30) do
+                local e = children[i]
+                local bits = { instanceLine(e) }
+                local okHum, hum = pcall(function()
+                    return e:FindFirstChildOfClass("Humanoid")
+                end)
+                if okHum and hum then
+                    bits[#bits + 1] = "Humanoid=" .. tostring(safeGet(hum, "DisplayName") or safeGet(hum, "Name") or "?")
+                    bits[#bits + 1] = "Health=" .. tostring(safeGet(hum, "Health"))
+                    bits[#bits + 1] = "MaxHealth=" .. tostring(safeGet(hum, "MaxHealth"))
+                end
+                local okRoot, root = pcall(function()
+                    return e:FindFirstChild("HumanoidRootPart")
+                end)
+                if okRoot and root then
+                    bits[#bits + 1] = "CFrame=" .. tostring(safeGet(root, "CFrame"))
+                end
+                addLine(out, "  - " .. table.concat(bits, " | "))
+            end
+        else
+            addLine(out, "GetChildren error: " .. tostring(children))
+        end
+    else
+        addLine(out, "(missing)")
+    end
+
+    local NPCs = Workspace:FindFirstChild("NPCs")
+    addHeader(out, "Workspace.NPCs")
+    if NPCs then
+        addLine(out, "exists: " .. instanceLine(NPCs))
+        local ok, children = pcall(function()
+            return NPCs:GetChildren()
+        end)
+        if ok then
+            addLine(out, ("count: %d"):format(#children))
+            for i = 1, math.min(#children, 50) do
+                addLine(out, "  - " .. instanceLine(children[i]))
+            end
+        end
+    else
+        addLine(out, "(missing)")
+    end
+
+    local WorldOrigin = Workspace:FindFirstChild("_WorldOrigin")
+    addHeader(out, "Workspace._WorldOrigin")
+    if WorldOrigin then
+        addLine(out, "exists: " .. instanceLine(WorldOrigin))
+        listChildren(out, WorldOrigin, 60, "_WorldOrigin children")
+        local Spawns = WorldOrigin:FindFirstChild("EnemySpawns")
+        if Spawns then
+            addLine(out, "EnemySpawns: " .. instanceLine(Spawns))
+            local ok, children = pcall(function()
+                return Spawns:GetChildren()
+            end)
+            if ok then
+                addLine(out, ("EnemySpawns count: %d"):format(#children))
+                for i = 1, math.min(#children, 80) do
+                    local c = children[i]
+                    addLine(out, ("  - %s pos=%s"):format(instanceLine(c), tostring(safeGet(c, "Position"))))
+                end
+            end
+        end
+    else
+        addLine(out, "(missing)")
+    end
+
+    local Map = Workspace:FindFirstChild("Map")
+    addHeader(out, "Workspace.Map")
+    if Map then
+        addLine(out, "exists: " .. instanceLine(Map))
+        local ok, children = pcall(function()
+            return Map:GetChildren()
+        end)
+        addLine(out, "children: " .. tostring(ok and #children or "?"))
+    else
+        addLine(out, "(missing)")
+    end
+
+    addHeader(out, "Workspace top-level interesting names")
+    local okW, wsChildren = pcall(function()
+        return Workspace:GetChildren()
+    end)
+    if okW then
+        for _, c in ipairs(wsChildren) do
+            local name = tostring(c.Name)
+            local low = name:lower()
+            if low:find("fruit", 1, true) or low:find("dealer", 1, true) or low:find("boat", 1, true)
+                or low:find("island", 1, true) or low:find("spawn", 1, true) then
+                addLine(out, "  - " .. instanceLine(c))
+            end
+        end
+    end
+    return table.concat(out, "\n") .. "\n"
+end
+
+local function writeDumpFiles(items)
+    local written, failed = {}, {}
+    for _, item in ipairs(items) do
+        local ok, res, size = SKXWriteDump(item.name, item.content)
+        if ok then
+            written[#written + 1] = { name = item.name, size = size or #item.content }
+        else
+            failed[#failed + 1] = { name = item.name, error = tostring(res) }
+        end
+    end
+    return written, failed
+end
+
+local function runDump()
+    local check = collectSelfCheck()
+    local q = collectQuests()
+    local gameText = buildGameText(q)
+    local questText = buildQuestsText(q)
+    local worldText = buildWorldText()
+    local items = {
+        { name = FILE_EXECUTOR, content = check.text },
+        { name = FILE_GAME, content = gameText },
+        { name = FILE_QUESTS, content = questText },
+        { name = FILE_WORLD, content = worldText },
+    }
+    local written, failed = writeDumpFiles(items)
+    log(("dump: written=%d failed=%d"):format(#written, #failed))
+    return { written = written, failed = failed, check = check }
+end
+
+------------------------------------------------------------------------
+-- Diagnostics tab
+------------------------------------------------------------------------
+local DiagTab, SelfSection, SelfInfo, CheckBtn, CheckOut
+local DumpSection, DumpInfo, DumpBtn, DumpOut
+local LogSection, LogOut
+local lastCheck, lastDump
+
+local function updateLog()
+    if not LogOut then
+        return
+    end
+    local lines = {}
+    local start = math.max(1, #SKX_LOGS - 7)
+    for i = start, #SKX_LOGS do
+        lines[#lines + 1] = SKX_LOGS[i]
+    end
+    if #lines > 0 then
+        LogOut:SetDesc(table.concat(lines, "\n"))
+    else
+        LogOut:SetDesc(L("diag_log_empty"))
+    end
+end
+
+local function renderCheck()
+    if not CheckOut then
+        return
+    end
+    if not lastCheck then
+        CheckOut:SetTitle(L("diag_last_check_title"))
+        CheckOut:SetDesc(L("diag_not_run"))
+        return
+    end
+    local c = lastCheck
+    local execStr = tostring(c.execName or "?")
+    if c.execVer and c.execVer ~= "" then
+        execStr = execStr .. " " .. tostring(c.execVer)
+    end
+    local fileStr = c.wroteFile and FILE_EXECUTOR or L("diag_write_missing")
+    CheckOut:SetTitle(L("diag_check_result_title"))
+    CheckOut:SetDesc(L(
+        "diag_check_result_tpl",
+        execStr,
+        yn(c.writeOk),
+        yn(c.readOk),
+        yn(c.existsOk),
+        yn(c.listfilesOk),
+        c.available,
+        c.total,
+        fileStr
+    ))
+end
+
+local function renderDump()
+    if not DumpOut then
+        return
+    end
+    if not lastDump then
+        DumpOut:SetTitle(L("diag_last_dump_title"))
+        DumpOut:SetDesc(L("diag_not_run"))
+        return
+    end
+    if #lastDump.written == 0 then
+        local lines = {}
+        for i = 1, math.min(#lastDump.failed, 4) do
+            lines[#lines + 1] = lastDump.failed[i].name .. ": " .. lastDump.failed[i].error
+        end
+        DumpOut:SetTitle(L("diag_dump_failed_title"))
+        DumpOut:SetDesc(L("diag_dump_failed_tpl", table.concat(lines, "\n")))
+        return
+    end
+    local lines = {}
+    for i = 1, #lastDump.written do
+        lines[#lines + 1] = ("- %s (%d B)"):format(lastDump.written[i].name, lastDump.written[i].size)
+    end
+    for i = 1, #lastDump.failed do
+        lines[#lines + 1] = ("! %s: %s"):format(lastDump.failed[i].name, lastDump.failed[i].error)
+    end
+    DumpOut:SetTitle(L("diag_dump_result_title"))
+    DumpOut:SetDesc(L("diag_dump_result_tpl", #lastDump.written, table.concat(lines, "\n")))
+end
+
+local function onCheckClicked()
+    if not alive() then
+        return
+    end
+    lastCheck = collectSelfCheck()
+    renderCheck()
+    updateLog()
+    pcall(function()
+        WindUI:Notify({
+            Title = L("diag_check_result_title"),
+            Content = lastCheck.wroteFile and FILE_EXECUTOR or L("diag_write_missing"),
+            Duration = 4,
+            Icon = "shield-check",
+        })
+    end)
+end
+
+local function onDumpClicked()
+    if not alive() then
+        return
+    end
+    lastDump = runDump()
+    lastCheck = lastDump.check
+    renderCheck()
+    renderDump()
+    updateLog()
+    pcall(function()
+        if #lastDump.failed > 0 and #lastDump.written == 0 then
+            WindUI:Notify({
+                Title = L("diag_dump_failed_title"),
+                Content = lastDump.failed[1] and lastDump.failed[1].error or L("diag_write_missing"),
+                Duration = 5,
+                Icon = "x",
+            })
+        else
+            WindUI:Notify({
+                Title = L("diag_dump_result_title"),
+                Content = ("%d: %s"):format(#lastDump.written, FILE_GAME .. ", " .. FILE_QUESTS .. ", " .. FILE_WORLD),
+                Duration = 5,
+                Icon = "database",
+            })
+        end
+    end)
+end
+
+DiagTab = Window:Tab({ Title = L("tab_diag"), Icon = "stethoscope" })
+
+SelfSection = DiagTab:Section({
+    Title = L("diag_selfcheck_title"),
+    Icon = "shield-check",
+    Box = true,
+    BoxBorder = true,
+    Opened = true,
+})
+SelfInfo = SelfSection:Paragraph({
+    Title = L("diag_env_title"),
+    Desc = L("diag_env_desc"),
+})
+CheckBtn = SelfSection:Button({
+    Title = L("diag_btn_check"),
+    Desc = L("diag_btn_check_desc"),
+    Icon = "refresh-cw",
+    Callback = onCheckClicked,
+})
+CheckOut = SelfSection:Paragraph({
+    Title = L("diag_last_check_title"),
+    Desc = L("diag_not_run"),
+})
+
+DumpSection = DiagTab:Section({
+    Title = L("diag_dump_title"),
+    Icon = "database",
+    Box = true,
+    BoxBorder = true,
+    Opened = true,
+})
+DumpInfo = DumpSection:Paragraph({
+    Title = L("diag_dump_title"),
+    Desc = L("diag_dump_desc"),
+})
+DumpBtn = DumpSection:Button({
+    Title = L("diag_btn_dump"),
+    Desc = L("diag_btn_dump_desc"),
+    Icon = "download",
+    Callback = onDumpClicked,
+})
+DumpOut = DumpSection:Paragraph({
+    Title = L("diag_last_dump_title"),
+    Desc = L("diag_not_run"),
+})
+
+LogSection = DiagTab:Section({
+    Title = L("diag_log_title"),
+    Icon = "terminal",
+    Box = true,
+    BoxBorder = true,
+    Opened = true,
+})
+LogOut = LogSection:Paragraph({
+    Title = L("diag_log_title"),
+    Desc = L("diag_log_empty"),
+})
+
+SKXBindText(function()
+    SKXSetTabTitle(DiagTab, L("tab_diag"))
+    if SelfSection and type(SelfSection.SetTitle) == "function" then
+        pcall(SelfSection.SetTitle, SelfSection, L("diag_selfcheck_title"))
+    end
+    if DumpSection and type(DumpSection.SetTitle) == "function" then
+        pcall(DumpSection.SetTitle, DumpSection, L("diag_dump_title"))
+    end
+    if LogSection and type(LogSection.SetTitle) == "function" then
+        pcall(LogSection.SetTitle, LogSection, L("diag_log_title"))
+    end
+    SelfInfo:SetTitle(L("diag_env_title"))
+    SelfInfo:SetDesc(L("diag_env_desc"))
+    CheckBtn:SetTitle(L("diag_btn_check"))
+    CheckBtn:SetDesc(L("diag_btn_check_desc"))
+    DumpInfo:SetTitle(L("diag_dump_title"))
+    DumpInfo:SetDesc(L("diag_dump_desc"))
+    DumpBtn:SetTitle(L("diag_btn_dump"))
+    DumpBtn:SetDesc(L("diag_btn_dump_desc"))
+    LogOut:SetTitle(L("diag_log_title"))
+    renderCheck()
+    renderDump()
+    updateLog()
+end)
+
+if env.SKX then
+    env.SKX.Diagnostics = {
+        RunSelfCheck = function()
+            lastCheck = collectSelfCheck()
+            renderCheck()
+            updateLog()
+            return lastCheck
+        end,
+        Dump = function()
+            lastDump = runDump()
+            lastCheck = lastDump.check
+            renderCheck()
+            renderDump()
+            updateLog()
+            return lastDump
+        end,
+        LastCheck = function()
+            return lastCheck
+        end,
+        LastDump = function()
+            return lastDump
+        end,
+        Files = { FILE_EXECUTOR, FILE_GAME, FILE_QUESTS, FILE_WORLD },
+    }
+end
 
