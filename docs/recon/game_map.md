@@ -109,6 +109,7 @@ Quests = {
   в `RunService.Heartbeat`; в K — `mr.CFrame = target.CFrame` + `sethiddenproperty(player, "SimulationRadius", math.huge)`. `[UNVERIFIED]`
 - **Удержание у моба (K)**: `root.CFrame = mr.CFrame * CFrame.new(0, HoverHeight, 0) * CFrame.Angles(math.rad(-90), 0, 0)`. `[UNVERIFIED]`
 - **Реализация этапа 3 (`src/45_combat.lua`)**: сканирование `workspace.Enemies` (модель с `Humanoid` `Health > 0` и `HumanoidRootPart`/`PrimaryPart`), `CFrame.lookAt` к цели, `Humanoid:EquipTool(tool)` + `Tool:Activate()`. Hitter/`Modules.Net` не используется. Статус в игре — `[UNVERIFIED]`.
+- **Реализация этапа 3, ревизия 2 (`src/40_movement.lua`, `src/42_flygui.lua`)**: Fly GUI — собственный `ScreenGui` `SKXFlyGui` (в `gethui()`/`CoreGui`/`PlayerGui`), не WindUI; полёт — `PlatformStand = true` + `BodyVelocity` + `BodyGyro` на `HumanoidRootPart`, WASD относительно `CurrentCamera`, Space/↑ и LeftCtrl/↓, ноклип во время полёта с запоминанием исходных `CanCollide`; клавиша по умолчанию `F`, скорость по умолчанию 50 (10–300), сохраняются в `SKX_config.json` (`Version = 2`, поля `FlySpeed`, `FlyKeybind`). WalkSpeed из UI убран; внутренний API применяет `WalkSpeed`/`JumpPower` каждый кадр (`RenderStepped` + `Heartbeat`). Всё это — `[UNVERIFIED]` до проверки в Xeno.
 
 ## Движение и утилиты
 

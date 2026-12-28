@@ -6,65 +6,77 @@
 
 ## Что сделано
 
+### Ревизия 2 (по фидбеку пользователя)
+
+- **WalkSpeed**: жалоба «скорость ходьбы работает только при движении ползунка» разобрана — игра, вероятно, перезаписывает `Humanoid.WalkSpeed` каждый кадр, а старый цикл применял значение раз в 0.1 с. Применение WalkSpeed/JumpPower перенесено на каждый кадр (`RunService.RenderStepped` + `Heartbeat`). UI WalkSpeed убран из вкладки «Движение» по просьбе пользователя; внутренний API `SKX.Move.SetSpeed/SetSpeedValue` оставлен (пригодится для Auto Farm).
+- **Fly GUI** (`src/42_flygui.lua`, новый фрагмент) — современная плавающая панель полёта вместо устаревшего вида открытого Fly GUI V4:
+  - отдельный `ScreenGui` `SKXFlyGui` (в `gethui()` / `CoreGui` / `PlayerGui`), не зависит от WindUI;
+  - тёмная «стеклянная» карточка 236 px: статус-точка, заголовок `FLY GUI`, градиентная акцентная линия, кнопки сворачивания `-`/`+` и закрытия `×`;
+  - кнопка **Fly: вкл/выкл** (акцентный цвет при полёте), скорость `-`/`+` (10–300, шаг 5, по умолчанию 50), кнопки **↑ Вверх / ↓ Вниз** (удержание), строка **Клавиша** (клик — режим «Нажмите…», Escape — отмена, **Сброс** → `F`), подсказка `WASD · Space вверх · Ctrl вниз`;
+  - перетаскивание за шапку (мышь/тач), сворачивание, закрытие (панель скрывается, полёт и клавиша продолжают работать), повторное открытие кнопкой «Открыть Fly GUI» на вкладке «Движение»; панель автоматически открывается при запуске скрипта;
+  - скорость и клавиша сохраняются в `SKX_config.json` (`FlySpeed`, `FlyKeybind`, `Version = 2`), сбрасываются вместе с конфигом;
+  - язык RU/EN — через i18n (`SKXBindText`).
+- **Движок полёта** (`src/40_movement.lua`): `Humanoid.PlatformStand = true`, `BodyVelocity` + `BodyGyro` на `HumanoidRootPart` (как в открытом Fly GUI V4, но код собственный), WASD относительно камеры (включая наклон), Space/↑ и LeftCtrl/↓, плавное ускорение `Velocity:Lerp(..., 0.35)`, поворот тела по камере, No-Clip во время полёта с восстановлением исходных `CanCollide` при выключении (и при респавне/новом персонаже риг пересоздаётся).
+- **Вкладка «Движение»** теперь: секция **Fly GUI** (описание + кнопка «Открыть Fly GUI») и секция **Движение** (`JumpPower` тумблер + слайдер 50–500, `Infinite Jump`, `No-Clip`). Старые тумблер/слайдер Fly из вкладки убраны — полёт полностью в Fly GUI.
+- **Исследование**: открытый Fly GUI V4 — ScriptBlox `OPEN SOURCE Fly GUI v4` (`Better-Fly-GUI-44304`) → `linhmcfake/Script/main/FLYGUIV4` (загрузчик) → gist `linhmcfake/.../gistfile1.txt` («FLY GUI V4» by LINHMC_NEW, v1.5): кнопки UP/DOWN/on-of/±speed, Set Keybind/Reset, свернуть/закрыть, drag; полёт на `BodyVelocity` + `BodyGyro`, ноклип во время полёта. Код не копировался — только идеи и набор функций.
+- **WindUI v2**: проверен репозиторий `Footagesus/windui-v2` — версия `2.0.1` (релиз 2026-12-26), библиотека переписана: `Window:Show()`, элементы `Tab:Switch/Slider/Dropdown/Group/Accordion`, иконки `lucide:*` (через двоеточие), кастомные цвета тем пока не поддерживаются. Перенос хаба — отдельная крупная задача (переписать все вкладки/настройки/диагностику), в этот этап не входит; Fly GUI сделан на своём `ScreenGui`, поэтому от версии WindUI не зависит.
+
+### Ревизия 1 (исходный этап 03)
+
 - Версия поднята до `v0.4`, этап `3`.
-- `src/25_tabs.lua`: вкладка «Движение» больше не заглушка (создаётся пустой, наполняется в `40_movement.lua`); у остальных будущих вкладок заглушки сохранены; `SKXBindText` пропускает вкладки без заглушки.
-- `src/40_movement.lua` (новый) — движение:
-  - общий помощник `MoveGetCharacter()` (берёт `LP.Character`, фолбэк — `Workspace.Characters.<Name>`, возвращает `char, humanoid, root`);
-  - **WalkSpeed**: тумблер + слайдер 16–300 (по умолчанию 60), запоминает исходное значение `Humanoid.WalkSpeed` и восстанавливает его при выключении/выгрузке; при респавне применяется к новому персонажу;
-  - **JumpPower**: тумблер + слайдер 50–500 (шаг 5, по умолчанию 100), запоминает `UseJumpPower`/`JumpPower`, восстанавливает при выключении/выгрузке;
-  - **Infinite Jump**: `UserInputService.JumpRequest` → подброс `AssemblyLinearVelocity` вверх + `Humanoid:ChangeState(Jumping)` (кроме режима Fly);
-  - **No-Clip**: снимает `CanCollide` у всех `BasePart` персонажа (цикл 0.1 с), при выключении/выгрузке возвращает `CanCollide = true`;
-  - **Fly**: `Humanoid.PlatformStand = true`, полёт по камере на `Heartbeat` (WASD, Space вверх, LeftCtrl вниз), `AssemblyLinearVelocity/AngularVelocity = Vector3.zero` каждый кадр, скорость 25–300 (слайдер, по умолчанию 100);
-  - фоновые задачи через `SKXEvery` (`move_fly` 0.01 с, `move_apply` 0.1 с), очистка и восстановление состояния в `SKXOnUnload`;
-  - API: `getgenv().SKX.Move` (`State`, `GetCharacter`, `ApplyAll`, `SetSpeed`, `SetJump`, `SetInfJump`, `SetNoClip`, `SetFly`).
-- `src/45_combat.lua` (новый) — базовые боевые примитивы:
-  - сканирование `workspace.Enemies` (модели с `Humanoid` с `Health > 0` и `HumanoidRootPart`/`PrimaryPart`), поиск ближайшего моба в радиусе;
-  - выбор инструмента: экипированный `Tool`, иначе из `Backpack` по приоритету `Sword` → `Melee` → `Blox Fruit` → `Gun` → любой (тип берётся из атрибутов `WeaponType`/`ToolTip` с фолбэком на `Tool.ToolTip`);
-  - атака: поворот `HumanoidRootPart` к цели (`CFrame.lookAt`), `Humanoid:EquipTool(tool)` (если не экипирован), `Tool:Activate()` — всё в `pcall`;
-  - авто-удар по ближайшему каждые 0.4 с (тумблер + слайдер радиуса 5–60, по умолчанию 25), кнопка разового удара с уведомлением WindUI;
-  - параграф статуса (инструмент / мобов в радиусе / ближайший), обновляется раз в 1 с;
+- `src/25_tabs.lua`: вкладка «Движение» больше не заглушка; у остальных будущих вкладок заглушки сохранены.
+- `src/45_combat.lua` — базовые боевые примитивы:
+  - сканирование `workspace.Enemies` (модели с `Humanoid` `Health > 0` и `HumanoidRootPart`/`PrimaryPart`), поиск ближайшего моба в радиусе;
+  - выбор инструмента: экипированный `Tool`, иначе из `Backpack` по приоритету `Sword` → `Melee` → `Blox Fruit` → `Gun` → любой (`WeaponType`/`ToolTip`);
+  - атака: поворот к цели `CFrame.lookAt`, `Humanoid:EquipTool(tool)`, `Tool:Activate()` — всё в `pcall`;
+  - авто-удар каждые 0.4 с, кнопка разового удара, статус (инструмент / мобов рядом / ближайший) раз в 1 с;
   - секция «Бой — базовые примитивы» на вкладке «Фарм» (заглушка «Auto Farm — этап 4» остаётся ниже);
-  - API: `getgenv().SKX.Combat` (`State`, `GetCharacter`, `GetEnemies`, `ScanEnemies`, `PickTool`, `ToolKind`, `AttackNearest`, `SetAutoAttack`).
-- `src/10_i18n.lua`: добавлены ключи RU/EN для движения и боя.
-- **Hitter (`Modules.Net`) не используется**: в дампе этапа 1 `require(ReplicatedStorage.Modules.Net)` падает с `Requested module experienced an error while loading`; альтернатива не подтверждена, поэтому атака идёт через `Tool:Activate()` (`[UNVERIFIED]` в игре).
-- `README.md`, `docs/STATE.md`, `docs/recon/game_map.md` (статусы) обновлены.
+  - **Hitter (`Modules.Net`) не используется**: `require(ReplicatedStorage.Modules.Net)` в Xeno падает (`Requested module experienced an error while loading`).
+- `src/10_i18n.lua`: ключи RU/EN для движения, Fly GUI и боя.
 
 ## Файлы
 
 - `src/00_boot.lua` (версия `v0.4`, этап `3`)
-- `src/10_i18n.lua` (ключи движения/боя RU/EN)
+- `src/10_i18n.lua` (ключи движения/Fly GUI/боя RU/EN; старые ключи WalkSpeed/Fly из вкладки удалены)
+- `src/15_config.lua` (`FlySpeed`/`FlyKeybind`, `Version = 2`, `GetFlyPrefs/SetFlyPrefs`, сброс)
 - `src/25_tabs.lua` (вкладка «Движение» без заглушки)
-- `src/40_movement.lua` (новый), `src/45_combat.lua` (новый)
-- `SKX.lua` (собран), `README.md`, `docs/STATE.md`, `docs/recon/game_map.md`, `docs/stages/03_movement_combat.md`
+- `src/40_movement.lua` (переписан: движок движения/полёта, вкладка «Движение», WalkSpeed API с покадровым применением)
+- `src/42_flygui.lua` (новый: современная плавающая панель Fly GUI)
+- `src/45_combat.lua` (новый: боевые примитивы + секция на «Фарме»)
+- `SKX.lua` (собран), `README.md`, `docs/STATE.md`, `docs/recon/game_map.md`, `docs/recon/references.md`, `docs/stages/03_movement_combat.md`
 
 ## Проверки (команда → результат)
 
-- `pwsh -NoProfile -File tools/build.ps1` → `syntax: OK (8 fragments)`, `built: D:\Projects\OpenCode\Roblox\BloxFruits_SKX\SKX.lua (3382 lines, 113300 bytes)`.
+- `pwsh -NoProfile -File tools/build.ps1` → `syntax: OK (9 fragments)`, `built: D:\Projects\OpenCode\Roblox\BloxFruits_SKX\SKX.lua (4382 lines, 144006 bytes)`.
+- Сверка ключей: все литеральные `L("key")` в `src/*.lua` есть и в RU, и в EN (130 ключей в каждой таблице).
+- Иконки в новых секциях (`wind`, `compass`, `move`, `refresh-cw`) есть в `lib/icons/lucide.lua`.
 
 ## Подтверждено в игре
 
-- Этап 3 в Xeno ещё не проверялся.
-- Опора на подтверждённые ранее факты: персонаж — `Workspace.Characters.<Name>` (`LP.Character`), `Workspace.Enemies` — папка для мобов, стартовый `Backpack.Combat` с `ToolTip = "Melee"`, Xeno не имеет `hookmetamethod`/`firesignal`, но поддерживает `lp.Character`, `Humanoid`, `UserInputService`.
+- Этап 3 (обе ревизии) в Xeno ещё не проверялся.
+- Из фидбека после первой сборки подтверждено только наблюдение: WalkSpeed менялся лишь при перетаскивании ползунка (учтено в ревизии 2: WalkSpeed убран из UI, API переведён на покадровое применение).
+- Опора на подтверждённые ранее факты этапов 0–1: `LP.Character`/`Workspace.Characters.<Name>`, `Workspace.Enemies` — папка для мобов, `Backpack.Combat` с `ToolTip = "Melee"`, Xeno поддерживает `gethui`, `writefile/readfile`, `UserInputService`; `Modules.Net` не грузится.
 
 ## Не подтверждено / открытые вопросы
 
-- WalkSpeed / JumpPower: применяются ли значения в Blox Fruits и восстанавливаются ли исходные при выключении и респавне.
-- Infinite Jump: срабатывает ли `JumpRequest` + подброс скорости в воздухе в Xeno.
-- No-Clip: проходит ли персонаж сквозь стены и не застревает ли после выключения.
-- Fly: управление WASD/Space/LeftCtrl, отсутствие падения/дрожания, выключение возвращает `PlatformStand = false`.
-- Бой: структура модели моба в `Workspace.Enemies` (в дампе этапа 1 папка была пуста) — имя `HumanoidRootPart`, наличие `Humanoid`; срабатывает ли `Tool:Activate()` для стартового `Combat` и наносит ли урон.
-- `workspace.Enemies` может быть пустым в стартовой зоне — для теста боя нужно подойти к мобам (например, к бандитам).
+- Fly GUI: отображение и вёрстка панели в Xeno; кнопка Fly и клавиша `F` (по умолчанию); переназначение клавиши (клик по клавише → любая клавиша, Escape — отмена, «Сброс» → `F`); перетаскивание за шапку (ПК и тач); сворачивание `-`/`+`; закрытие `×` и открытие кнопкой на вкладке «Движение»; удержание `↑ Вверх` / `↓ Вниз`; `-`/`+` скорости; сохранение `FlySpeed`/`FlyKeybind` в `SKX_config.json` и сброс конфига.
+- Полёт в Blox Fruits: работает ли `PlatformStand` + `BodyVelocity` + `BodyGyro` (движение WASD по камере, Space/Ctrl, отсутствие падения/дрожания/вылета), ноклип во время полёта, восстановление коллизий и `PlatformStand` после выключения; поведение при смерти/респавне в полёте.
+- JumpPower (тумблер + слайдер 50–500, восстановление исходного значения), Infinite Jump (`JumpRequest` + подброс скорости), No-Clip (сквозь стены, восстановление исходных `CanCollide`) — из ревизии 1 всё ещё не проверены.
+- Бой: структура модели моба в `Workspace.Enemies` (в дампе этапа 1 папка была пуста) — `Humanoid`, `HumanoidRootPart`, здоровье; срабатывает ли `Tool:Activate()` для стартового `Combat` и наносит ли урон; авто-удар и кнопка «Ударить ближайшего» (нужны мобы рядом, в стартовой зоне врагов нет).
 - Hitter (`Modules.Net`) не реализован — нужна подтверждённая альтернатива `require`.
+- `keybind F` может пересекаться с игровым взаимодействием в Blox Fruits (F — взаимодействие); при необходимости меняется в панели.
 
 ## Решения и почему
 
-- **Движение отдельным фрагментом `40_movement.lua`** — этап 3 даёт самостоятельный модуль с API `SKX.Move`, который позже используют Auto Farm/телепорты.
-- **Инструмент вместо Hitter** — `Modules.Net` не грузится в Xeno; `Tool:Activate()` не требует Net и проверяем в игре.
-- **Авто-удар без движения** — на этапе 3 только примитив атаки; подход/телепорт к мобу и выбор квеста будут в этапе 4 (Auto Farm).
-- **Оригинальные WalkSpeed/JumpPower запоминаются в weak-таблицах по `Humanoid`** — корректное восстановление при респавне и выгрузке без утечек.
-- **Fly на `Heartbeat` с обнулением скоростей** — не требует `hookmetamethod`/`BodyVelocity` и работает на доступных в Xeno API.
-- **Кнопка «Ударить ближайшего» + статус** — позволяет проверить боевой примитив до реализации Auto Farm.
+- **WalkSpeed убран из UI, вместо него Fly GUI** — прямое требование пользователя; внутренний API оставлен и исправлен (покадровое применение), т.к. понадобится Auto Farm.
+- **Свой современный Fly GUI вместо старого открытого** — пользователь считает старый вид устаревшим; новый UI только для Fly GUI, хаб остаётся на WindUI 1.6.53.
+- **Свой `ScreenGui` для Fly GUI, а не WindUI v2** — панель должна быть лёгкой, перетаскиваемой и не зависеть от версии UI-библиотеки; позже переживёт перенос хаба на WindUI v2.
+- **Перенос хаба на WindUI v2 отложен** — API v2 переписан (Switch/Slider/Group, `lucide:*`, нет кастомных цветов тем), это отдельная задача; сначала подтверждаем этап 3.
+- **Полёт на `BodyVelocity` + `BodyGyro` + `PlatformStand`** — так работает открытый Fly GUI V4, который используют в Blox Fruits; плавно и без телепорт-движения CFrame.
+- **Ноклип во время полёта всегда включён, исходные `CanCollide` запоминаются в weak-таблице** — не застревать в геометрии и корректно восстанавливать коллизии после выключения/выгрузки.
+- **Скорость и клавиша Fly GUI в конфиге (`Version = 2`)** — чтобы не сбрасывались при каждом перезапуске; старый конфиг без этих полей читается с дефолтами 50/F.
+- **Панель Fly GUI открывается автоматически при запуске** — как оригинальный Fly GUI; закрывается `×`, открывается из вкладки «Движение».
 
 ## Следующий этап
 
-**04 — Auto Farm.** После подтверждения этапа 3 в Xeno: выбор квеста из `ReplicatedStorage.Quests` по уровню, `CommF_:InvokeServer("StartQuest", ...)`, поиск/подход к мобам, авто-удар (на базе `SKX.Combat`), сбор награды, авто-статы (`AddPoint`), авто-абилки/команда/коды — по плану из `docs/STATE.md`.
+**04 — Auto Farm** после подтверждения этапа 3 в Xeno: выбор квеста из `ReplicatedStorage.Quests` по уровню, `CommF_:InvokeServer("StartQuest", ...)`, поиск/подход к мобам, авто-удар (на базе `SKX.Combat`), сбор награды, авто-статы (`AddPoint`), авто-абилки/команда/коды — по плану из `docs/STATE.md`. Отдельно (по желанию пользователя) — задача переноса хаба на WindUI v2.

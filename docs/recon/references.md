@@ -125,6 +125,15 @@ raw / zip.
 | windui-подобный опыт | `D:\Projects\OpenCode\Roblox\MaM\MaM.lua`, `D:\Projects\GitHub\Mine-a-Mountain-2-Script\` (MaM2: `Test/MaM2.lua`, `Start.lua`, `Start_Test.lua`, `Test/tools/build.ps1`) |
 | Заметка из MaM2 | инжект Xeno в уже запущенную игру может крашить клиент; рабочий обход — autoexec на загрузке игры; `raw.githubusercontent.com` отстаёт на 5–10 минут → пин SHA через GitHub API + jsDelivr |
 
+## 4.1. Fly GUI и WindUI v2 (этап 3, ревизия 2)
+
+- **Открытый Fly GUI V4**: ScriptBlox `OPEN SOURCE Fly GUI v4` (slug `Universal-Script-Better-Fly-GUI-44304`, 294 983 просмотра, 2025-07-08; raw — конфиг + `loadstring` с `https://raw.githubusercontent.com/linhmcfake/Script/refs/heads/main/FLYGUIV4`). Загрузчик `FLYGUIV4` (Iris-окно: `rotationSpeed`, `noclipfly`, `useV3Method`, `hideKeybind`, кнопка LOAD) тянет payload из gist `linhmcfake/e3503526696f28efccb70ebe590b4605` — «FLY GUI V4» by LINHMC_NEW, v1.5: яркие цветные кнопки UP/DOWN/on-of/`-`/`+`/Set Keybind/Reset, свернуть/закрыть, drag; полёт на `BodyVelocity` + `BodyGyro` (V4 — на `HumanoidRootPart`, V3 — на `Torso`/`UpperTorso` с `PlatformStand`), ноклип через `RunService.Stepped`, клавиша по умолчанию `F` (`Enum.KeyCode.F`).
+  - Скрипт на ScriptBlox от 2025-07-08 (полная копия V4 в raw `Universal-Script-Fly-Gui-V4-28125`, 2025-02-01) и обновляемый gist/Loader 2026 года.
+  - Используем **только идеи и набор функций**; код SKX Hub (`src/40_movement.lua`, `src/42_flygui.lua`) написан самостоятельно, новый UI — тёмная карточка.
+  - Замечание: `linhmcfake` загрузчик использует внешний Iris bundle; мы его не подключаем.
+- **WindUI v2**: репозиторий `Footagesus/windui-v2`, релиз `2.0.1` (2026-12-26), `dist/main.luau` (~2.46 МБ), лоадер `https://github.com/Footagesus/windui-v2/releases/latest/download/main.luau`. Документация: `https://obranchy.github.io/docs/windui-v2/`. API переписан относительно WindUI 1.6.53: окно создаётся без `CreateWindow` (по документации `WindUI:Window({...})`, показ через `Window:Show()`), элементы `Tab:Switch` (вместо Toggle), `Tab:Slider({Value=50, Min=0, Max=100, OnChange=...})` (число, а не `{Min,Max,Default}`), `Tab:Group`, `Tab:Accordion`; иконки вида `"lucide:house"`; кастомные цвета тем на момент проверки не поддерживаются. Перенос хаба на v2 — отдельная задача (переписать все вкладки/настройки/диагностику), в этап 3 не входит; Fly GUI сделан на собственном `ScreenGui`.
+- **ScriptBlox API** (доступен без VPN из этой среды): `https://scriptblox.com/api/script/search?q=<query>&page=1` возвращает JSON (`result.scripts[].slug/title/views/createdAt`), raw-скрипт — `https://scriptblox.com/raw/<slug>` (нужен `-H "User-Agent: Mozilla/5.0"`).
+
 ## 5. Лицензии и атрибуция данных
 
 - WindUI / Icons — MIT (`lib/NOTICE.md`).

@@ -2,7 +2,7 @@
 
 Скрипт-хаб для **Blox Fruits** (Roblox) на **WindUI 1.6.53**, запуск через **Xeno**.
 
-> **Статус: v0.4 (stage 3 — movement & combat).** Вкладка «Движение» (скорость, прыжок, fly, no-clip, inf jump) и боевые примитивы на вкладке «Фарм» (авто-удар по ближайшему); «Настройки» (язык RU/EN, 6 тем, `SKX_config.json`) и «Диагностика» (self-check + дампы).
+> **Статус: v0.4 (stage 3 — movement & combat).** Современный плавающий **Fly GUI** (Fly вкл/выкл, скорость, вверх/вниз, своя клавиша, drag/свернуть/закрыть), вкладка «Движение» (JumpPower, Infinite Jump, No-Clip) и боевые примитивы на вкладке «Фарм» (авто-удар по ближайшему); «Настройки» (язык RU/EN, 6 тем, `SKX_config.json` с FlySpeed/FlyKeybind) и «Диагностика» (self-check + дампы).
 > Фичи подключаются этапами — актуальный статус и чек-лист в [`docs/STATE.md`](docs/STATE.md).
 
 ## Запуск (Xeno)
@@ -25,7 +25,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/Skeltx/BloxFruits-SKX
 | Фрукты | Fruit Sniper (цели, макс. цена, keep beli), авто-еда, авто-склад, инвентарь |
 | ESP | Мобы, игроки, фрукты на земле |
 | Телепорты | К квест-гиверу, к спавну моба, локации по морям |
-| Движение | Speed, Jump, Infinite Jump, Noclip, Fly, Anti-AFK, Anti-Fall |
+| Движение | Fly GUI (панель), Jump, Infinite Jump, Noclip, Anti-AFK, Anti-Fall |
 | Настройки | Язык RU/EN, темы WindUI, конфиги, клавиша меню, FPS boost, Rejoin, Unload |
 | Диагностика | self-check, дампы окружения для адаптации под обновления игры |
 
@@ -61,5 +61,6 @@ pwsh -File tools/build.ps1 -Check   # только проверка синтак
 ## Благодарности и лицензии
 
 - [WindUI](https://github.com/Footagesus/WindUI) и [Icons](https://github.com/Footagesus/Icons) — Footagesus, MIT (см. `lib/NOTICE.md`).
+- Идея и набор функций Fly GUI — по открытому Fly GUI V4 (LINHMC_NEW / `linhmcfake`, ScriptBlox `Better-Fly-GUI-44304`); UI и код SKX Hub написаны самостоятельно.
 - Игровые данные и имена ремоутов сверялись с открытыми репозиториями сообщества — см. `docs/recon/references.md`.
 - Код SKX Hub — Apache 2.0 (см. `LICENSE`).
