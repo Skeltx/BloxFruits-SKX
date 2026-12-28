@@ -497,10 +497,16 @@ local SKX_STRINGS = {
         tab_teleports_soon = "Телепорты по островам и точкам — этап 6.",
         tab_movement_soon = "Fly, скорость, прыжок и no-clip — этап 3.",
         move_section_title = "Движение",
+        move_tip_title = "Подсказка",
+        move_tip_desc = "Полёт — в панели Fly GUI (кнопка FLY): WASD — движение, UP/DOWN — вверх/вниз, «+»/«−» — множитель скорости. Окно хаба скрывается/показывается RightCtrl.",
         move_flygui_title = "Fly GUI",
-        move_flygui_desc = "Современная плавающая панель полёта: вкл/выкл, скорость, вверх/вниз и своя клавиша (по умолчанию F).",
+        move_flygui_desc = "Плавающая панель полёта в стиле Universal Fly Gui V3: FLY вкл/выкл, UP/DOWN, «+»/«−» — множитель скорости, свернуть и закрыть.",
         move_flygui_open = "Открыть Fly GUI",
         move_flygui_open_desc = "Показать плавающую панель поверх игры (закрывается крестиком на панели).",
+        move_speed_toggle = "Ускорение ходьбы",
+        move_speed_toggle_desc = "Включает изменённую скорость ходьбы (WalkSpeed).",
+        move_speed_slider = "Скорость ходьбы",
+        move_speed_slider_desc = "Значение WalkSpeed, пока тумблер включён.",
         move_jump_toggle = "Усиленный прыжок",
         move_jump_toggle_desc = "Включает изменённую силу прыжка (JumpPower).",
         move_jump_slider = "Сила прыжка",
@@ -509,16 +515,11 @@ local SKX_STRINGS = {
         move_infjump_desc = "Позволяет прыгать в воздухе (повторный прыжок по Space).",
         move_noclip_toggle = "No-Clip",
         move_noclip_desc = "Персонаж проходит сквозь стены и объекты.",
-        flygui_title = "FLY GUI",
-        flygui_fly_off = "Fly: выкл",
-        flygui_fly_on = "Fly: вкл",
+        flygui_title = "FLY GUI V3",
+        flygui_fly = "FLY",
+        flygui_up = "UP",
+        flygui_down = "DOWN",
         flygui_speed = "Скорость",
-        flygui_up = "↑ Вверх",
-        flygui_down = "↓ Вниз",
-        flygui_key = "Клавиша",
-        flygui_listen = "Нажмите…",
-        flygui_reset = "Сброс",
-        flygui_hint = "WASD · Space вверх · Ctrl вниз",
         combat_section_title = "Бой — базовые примитивы",
         combat_tip_title = "Авто-удар",
         combat_tip_desc = "Бьёт ближайшего моба в радиусе выбранным инструментом (Tool:Activate). Персонаж не двигается.",
@@ -628,10 +629,16 @@ local SKX_STRINGS = {
         tab_teleports_soon = "Island and point teleports — stage 6.",
         tab_movement_soon = "Fly, speed, jump and no-clip — stage 3.",
         move_section_title = "Movement",
+        move_tip_title = "Hint",
+        move_tip_desc = "Flight is in the Fly GUI panel (FLY button): WASD to move, UP/DOWN to go up/down, «+»/«−» for the speed multiplier. Toggle the hub window with RightCtrl.",
         move_flygui_title = "Fly GUI",
-        move_flygui_desc = "Modern floating flight panel: on/off, speed, up/down and a custom keybind (F by default).",
+        move_flygui_desc = "Floating flight panel in the spirit of Universal Fly Gui V3: FLY on/off, UP/DOWN, «+»/«−» speed multiplier, minimize and close.",
         move_flygui_open = "Open Fly GUI",
         move_flygui_open_desc = "Show the floating panel above the game (close it with × on the panel).",
+        move_speed_toggle = "Walk speed boost",
+        move_speed_toggle_desc = "Enables custom walk speed (WalkSpeed).",
+        move_speed_slider = "Walk speed",
+        move_speed_slider_desc = "WalkSpeed value while the toggle is on.",
         move_jump_toggle = "Jump power boost",
         move_jump_toggle_desc = "Enables custom jump power (JumpPower).",
         move_jump_slider = "Jump power",
@@ -640,16 +647,11 @@ local SKX_STRINGS = {
         move_infjump_desc = "Lets you jump in mid-air (press Space again).",
         move_noclip_toggle = "No-Clip",
         move_noclip_desc = "Character passes through walls and objects.",
-        flygui_title = "FLY GUI",
-        flygui_fly_off = "Fly: off",
-        flygui_fly_on = "Fly: on",
+        flygui_title = "FLY GUI V3",
+        flygui_fly = "FLY",
+        flygui_up = "UP",
+        flygui_down = "DOWN",
         flygui_speed = "Speed",
-        flygui_up = "↑ Up",
-        flygui_down = "↓ Down",
-        flygui_key = "Keybind",
-        flygui_listen = "Press…",
-        flygui_reset = "Reset",
-        flygui_hint = "WASD · Space up · Ctrl down",
         combat_section_title = "Combat — basic primitives",
         combat_tip_title = "Auto attack",
         combat_tip_desc = "Hits the nearest mob in range with the selected tool (Tool:Activate). The character does not move.",
@@ -801,7 +803,7 @@ end
 
 -- ==================== 15_config.lua ====================
 --[[
-    Fragment 15_config: persistent config (language, theme, Fly GUI prefs) in Xeno workspace.
+    Fragment 15_config: persistent config (language, theme) in Xeno workspace.
     Loaded after i18n and before the UI is built.
 ]]
 
@@ -809,16 +811,10 @@ local SKX_CONFIG_FILE = "SKX_config.json"
 local SKX_DEFAULT_LANGUAGE = "ru"
 local SKX_DEFAULT_THEME = "Dark"
 local SKX_THEME_NAMES = { "Dark", "Light", "Rose", "Plant", "Red", "Indigo" }
-local SKX_FLY_SPEED_MIN = 10
-local SKX_FLY_SPEED_MAX = 300
-local SKX_DEFAULT_FLY_SPEED = 50
-local SKX_DEFAULT_FLY_KEYBIND = "F"
 
 local SKXConfigState = {
     Language = SKX_DEFAULT_LANGUAGE,
     Theme = SKX_DEFAULT_THEME,
-    FlySpeed = SKX_DEFAULT_FLY_SPEED,
-    FlyKeybind = SKX_DEFAULT_FLY_KEYBIND,
 }
 
 local function normalizeLanguage(lang)
@@ -843,33 +839,6 @@ local function normalizeTheme(theme)
     return nil
 end
 
-local function normalizeFlySpeed(speed)
-    local n = tonumber(speed)
-    if not n or n ~= n then
-        return nil
-    end
-    n = math.floor(n + 0.5)
-    return math.clamp(n, SKX_FLY_SPEED_MIN, SKX_FLY_SPEED_MAX)
-end
-
-local function normalizeFlyKeybind(keybind)
-    if type(keybind) ~= "string" or keybind == "" then
-        return nil
-    end
-    local ok, keyCode = pcall(function()
-        return Enum.KeyCode[keybind]
-    end)
-    if ok and keyCode ~= nil and keyCode ~= Enum.KeyCode.Unknown then
-        local okName, name = pcall(function()
-            return keyCode.Name
-        end)
-        if okName and type(name) == "string" and name ~= "" then
-            return name
-        end
-    end
-    return nil
-end
-
 local function SKXGetTheme()
     return SKXConfigState.Theme
 end
@@ -888,19 +857,14 @@ local function SKXSetTheme(theme)
     return true
 end
 
-local function SKXApplyConfig(lang, theme, flySpeed, flyKeybind)
+local function SKXApplyConfig(lang, theme)
     local normLang = normalizeLanguage(lang) or SKX_DEFAULT_LANGUAGE
     local normTheme = normalizeTheme(theme) or SKX_DEFAULT_THEME
     SKXConfigState.Language = normLang
     SKXConfigState.Theme = normTheme
-    SKXConfigState.FlySpeed = normalizeFlySpeed(flySpeed) or SKX_DEFAULT_FLY_SPEED
-    SKXConfigState.FlyKeybind = normalizeFlyKeybind(flyKeybind) or SKX_DEFAULT_FLY_KEYBIND
     SKXSetLanguage(normLang)
     SKXSetTheme(normTheme)
-    if env.SKX and env.SKX.Move and type(env.SKX.Move.ApplyPrefs) == "function" then
-        pcall(env.SKX.Move.ApplyPrefs, SKXConfigState.FlySpeed, SKXConfigState.FlyKeybind)
-    end
-    return normLang, normTheme, SKXConfigState.FlySpeed, SKXConfigState.FlyKeybind
+    return normLang, normTheme
 end
 
 local function SKXLoadConfig()
@@ -926,19 +890,15 @@ local function SKXLoadConfig()
     end
     local lang = normalizeLanguage(decoded.Language) or normalizeLanguage(SKXGetLanguage()) or SKX_DEFAULT_LANGUAGE
     local theme = normalizeTheme(decoded.Theme) or SKXGetTheme()
-    local flySpeed = normalizeFlySpeed(decoded.FlySpeed) or SKXConfigState.FlySpeed
-    local flyKeybind = normalizeFlyKeybind(decoded.FlyKeybind) or SKXConfigState.FlyKeybind
-    local appliedLang, appliedTheme, appliedFlySpeed, appliedFlyKeybind = SKXApplyConfig(lang, theme, flySpeed, flyKeybind)
-    return true, ("language=%s, theme=%s, fly=%s/%s"):format(appliedLang, appliedTheme, tostring(appliedFlySpeed), tostring(appliedFlyKeybind))
+    local appliedLang, appliedTheme = SKXApplyConfig(lang, theme)
+    return true, ("language=%s, theme=%s"):format(appliedLang, appliedTheme)
 end
 
 local function SKXSaveConfig()
     local payload = {
-        Version = 2,
+        Version = 1,
         Language = SKXGetLanguage(),
         Theme = SKXGetTheme(),
-        FlySpeed = SKXConfigState.FlySpeed,
-        FlyKeybind = SKXConfigState.FlyKeybind,
     }
     local okEncode, json = pcall(function()
         return HttpService:JSONEncode(payload)
@@ -954,33 +914,8 @@ local function SKXSaveConfig()
 end
 
 local function SKXResetConfig()
-    local lang, theme, flySpeed, flyKeybind = SKXApplyConfig(
-        SKX_DEFAULT_LANGUAGE,
-        SKX_DEFAULT_THEME,
-        SKX_DEFAULT_FLY_SPEED,
-        SKX_DEFAULT_FLY_KEYBIND
-    )
-    return true, ("language=%s, theme=%s, fly=%s/%s"):format(lang, theme, tostring(flySpeed), tostring(flyKeybind))
-end
-
-local function SKXGetFlyPrefs()
-    return SKXConfigState.FlySpeed, SKXConfigState.FlyKeybind
-end
-
-local function SKXSetFlyPrefs(speed, keybind)
-    if speed ~= nil then
-        local normSpeed = normalizeFlySpeed(speed)
-        if normSpeed then
-            SKXConfigState.FlySpeed = normSpeed
-        end
-    end
-    if keybind ~= nil then
-        local normKeybind = normalizeFlyKeybind(keybind)
-        if normKeybind then
-            SKXConfigState.FlyKeybind = normKeybind
-        end
-    end
-    return SKXConfigState.FlySpeed, SKXConfigState.FlyKeybind
+    local lang, theme = SKXApplyConfig(SKX_DEFAULT_LANGUAGE, SKX_DEFAULT_THEME)
+    return true, ("language=%s, theme=%s"):format(lang, theme)
 end
 
 -- Startup: silently apply saved config (Window is not created yet, so the
@@ -1004,14 +939,10 @@ if env.SKX then
             return {
                 Language = SKXGetLanguage(),
                 Theme = SKXGetTheme(),
-                FlySpeed = SKXConfigState.FlySpeed,
-                FlyKeybind = SKXConfigState.FlyKeybind,
             }
         end,
         GetTheme = SKXGetTheme,
         SetTheme = SKXSetTheme,
-        GetFlyPrefs = SKXGetFlyPrefs,
-        SetFlyPrefs = SKXSetFlyPrefs,
         Load = SKXLoadConfig,
         Save = SKXSaveConfig,
         Reset = SKXResetConfig,
@@ -2627,9 +2558,14 @@ end
 -- ==================== 40_movement.lua ====================
 --[[
     Fragment 40_movement: movement logic + Movement tab.
-    Features: JumpPower, Infinite Jump, No-Clip, fly engine (BodyVelocity + BodyGyro).
-    WalkSpeed UI was replaced by Fly GUI (see 42_flygui.lua); the internal WalkSpeed
-    API is kept and now reapplied every frame (fix for the game resetting it).
+    Features: WalkSpeed (UI restored, applied every frame), JumpPower, Infinite Jump,
+    No-Clip, and Universal Fly Gui V3 style fly engine:
+      - WASD movement via repeated Character:TranslateBy(Humanoid.MoveDirection)
+        (tpwalk multiplier, 1..50) per Heartbeat;
+      - BodyGyro on Torso (R6) / UpperTorso (R15) facing the camera + BodyVelocity;
+      - Humanoid states disabled + PlatformStand + Animate disabled / tracks frozen;
+      - UP/DOWN buttons move the character vertically while held.
+    Fly panel UI lives in 42_flygui.lua.
     Status: built, syntax OK, waiting for Xeno verification ([UNVERIFIED]).
 ]]
 
@@ -2641,14 +2577,20 @@ local MoveState = {
     InfJump = false,
     NoClip = false,
     Fly = false,
-    FlySpeed = 50,
-    FlyKeybind = Enum.KeyCode.F,
-    FlyListening = false,
+    FlyMultiplier = 1,
     FlyUpHeld = false,
     FlyDownHeld = false,
-    FlyGuiMinimized = false,
     FlyGuiOpen = false,
+    FlyGuiMinimized = false,
 }
+
+local MOVE_SPEED_MIN = 16
+local MOVE_SPEED_MAX = 300
+local MOVE_JUMP_MIN = 50
+local MOVE_JUMP_MAX = 500
+local MOVE_FLY_MULT_MIN = 1
+local MOVE_FLY_MULT_MAX = 50
+local MOVE_FLY_VERTICAL_SPEED = 30
 
 local MoveOriginals = {
     Speed = setmetatable({}, { __mode = "k" }),
@@ -2685,48 +2627,8 @@ local function MoveNotifyRefresh()
     end
 end
 
--- Load persisted Fly GUI preferences (config is loaded in 15_config before this fragment).
-do
-    local cfg = env.SKX and env.SKX.Config
-    if cfg and type(cfg.GetFlyPrefs) == "function" then
-        local ok, speed, keybind = pcall(cfg.GetFlyPrefs)
-        if ok then
-            if type(speed) == "number" then
-                MoveState.FlySpeed = math.clamp(math.floor(speed + 0.5), 10, 300)
-            end
-            if type(keybind) == "string" and keybind ~= "" then
-                local okKey, keyCode = pcall(function()
-                    return Enum.KeyCode[keybind]
-                end)
-                if okKey and keyCode ~= nil and keyCode ~= Enum.KeyCode.Unknown then
-                    MoveState.FlyKeybind = keyCode
-                end
-            end
-        end
-    end
-end
-
-local function MoveApplyPrefs(speed, keybind)
-    if speed ~= nil then
-        local n = tonumber(speed)
-        if n then
-            MoveState.FlySpeed = math.clamp(math.floor(n + 0.5), 10, 300)
-        end
-    end
-    if type(keybind) == "string" and keybind ~= "" then
-        local okKey, keyCode = pcall(function()
-            return Enum.KeyCode[keybind]
-        end)
-        if okKey and keyCode ~= nil and keyCode ~= Enum.KeyCode.Unknown then
-            MoveState.FlyKeybind = keyCode
-        end
-    end
-    MoveState.FlyListening = false
-    MoveNotifyRefresh()
-end
-
 ------------------------------------------------------------------------
--- WalkSpeed (API only; per-frame apply so the game cannot reset it)
+-- WalkSpeed (applied every frame so the game cannot reset it)
 ------------------------------------------------------------------------
 local function MoveApplySpeed()
     local _, hum = MoveGetCharacter()
@@ -2762,7 +2664,7 @@ end
 local function MoveSetSpeedValue(value)
     local n = tonumber(value)
     if n then
-        MoveState.SpeedValue = math.clamp(n, 16, 300)
+        MoveState.SpeedValue = math.clamp(n, MOVE_SPEED_MIN, MOVE_SPEED_MAX)
     end
     if MoveState.SpeedOn then
         MoveApplySpeed()
@@ -2809,7 +2711,7 @@ local function MoveSetJump(on)
 end
 
 ------------------------------------------------------------------------
--- No-Clip (shared collision state for No-Clip toggle and Fly)
+-- No-Clip
 ------------------------------------------------------------------------
 local function MoveForceNoClip()
     local char = MoveGetCharacter()
@@ -2855,22 +2757,39 @@ local function MoveSetNoClip(on)
     MoveState.NoClip = on == true
     if MoveState.NoClip then
         MoveForceNoClip()
-    elseif not MoveState.Fly then
+    else
         MoveRestoreCollisions()
     end
 end
 
 ------------------------------------------------------------------------
--- Fly engine (BodyVelocity + BodyGyro + PlatformStand + noclip)
+-- Fly engine (Universal Fly Gui V3 style)
 ------------------------------------------------------------------------
-local function MoveStopRoot(root)
-    if not root then
-        return
-    end
+local function MoveGetRigPart(char, hum, root)
+    local isR6 = false
     pcall(function()
-        root.AssemblyLinearVelocity = Vector3.zero
-        root.AssemblyAngularVelocity = Vector3.zero
+        isR6 = hum.RigType == Enum.HumanoidRigType.R6
     end)
+    if isR6 then
+        local torso = char:FindFirstChild("Torso")
+        if torso and torso:IsA("BasePart") then
+            return torso
+        end
+    else
+        local upper = char:FindFirstChild("UpperTorso")
+        if upper and upper:IsA("BasePart") then
+            return upper
+        end
+    end
+    local upper = char:FindFirstChild("UpperTorso")
+    if upper and upper:IsA("BasePart") then
+        return upper
+    end
+    local torso = char:FindFirstChild("Torso")
+    if torso and torso:IsA("BasePart") then
+        return torso
+    end
+    return root
 end
 
 local function MoveDestroyFlyRig()
@@ -2879,65 +2798,178 @@ local function MoveDestroyFlyRig()
         return
     end
     MoveFlyRig = nil
-    if rig.BV then
-        pcall(function()
-            rig.BV:Destroy()
-        end)
-    end
     if rig.BG then
         pcall(function()
             rig.BG:Destroy()
         end)
     end
+    if rig.BV then
+        pcall(function()
+            rig.BV:Destroy()
+        end)
+    end
+end
+
+local function MoveRestoreFlightState()
+    local rig = MoveFlyRig
+    MoveDestroyFlyRig()
+    if not rig then
+        return
+    end
+    local hum = rig.Hum
+    if hum then
+        if rig.SavedStates then
+            for state, wasEnabled in pairs(rig.SavedStates) do
+                pcall(function()
+                    hum:SetStateEnabled(state, wasEnabled)
+                end)
+            end
+        else
+            local okStates, states = pcall(function()
+                return Enum.HumanoidStateType:GetEnumItems()
+            end)
+            if okStates and states then
+                for _, state in ipairs(states) do
+                    if state ~= Enum.HumanoidStateType.Dead and state ~= Enum.HumanoidStateType.None then
+                        pcall(function()
+                            hum:SetStateEnabled(state, true)
+                        end)
+                    end
+                end
+            end
+        end
+        pcall(function()
+            hum.PlatformStand = false
+        end)
+        pcall(function()
+            hum:ChangeState(Enum.HumanoidStateType.RunningNoPhysics)
+        end)
+    end
+    if rig.Animate then
+        pcall(function()
+            rig.Animate.Disabled = rig.AnimateWasDisabled == true
+        end)
+    end
+    if rig.Tracks then
+        for _, track in ipairs(rig.Tracks) do
+            pcall(function()
+                track:AdjustSpeed(1)
+            end)
+        end
+    end
+    if rig.Root then
+        pcall(function()
+            rig.Root.AssemblyLinearVelocity = Vector3.zero
+            rig.Root.AssemblyAngularVelocity = Vector3.zero
+        end)
+    end
 end
 
 local function MoveCreateFlyRig(char, hum, root)
-    MoveDestroyFlyRig()
-    local okBV, bv = pcall(function()
-        local b = Instance.new("BodyVelocity")
-        b.Name = "SKXFlyVelocity"
-        b.MaxForce = Vector3.new(9e9, 9e9, 9e9)
-        b.Velocity = Vector3.zero
-        b.Parent = root
-        return b
-    end)
+    MoveRestoreFlightState()
+    local part = MoveGetRigPart(char, hum, root)
+    if not part then
+        return nil
+    end
     local okBG, bg = pcall(function()
         local g = Instance.new("BodyGyro")
         g.Name = "SKXFlyGyro"
+        g.P = 9e4
         g.MaxTorque = Vector3.new(9e9, 9e9, 9e9)
-        g.P = 1e4
-        g.CFrame = root.CFrame
-        g.Parent = root
+        g.CFrame = part.CFrame
+        g.Parent = part
         return g
     end)
-    if not okBV or not okBG or not bv or not bg then
-        log("fly rig create failed: " .. tostring(bv) .. " / " .. tostring(bg))
-        if okBV and typeof(bv) == "Instance" then
-            pcall(function()
-                bv:Destroy()
-            end)
-        end
-        if okBG and typeof(bg) == "Instance" then
+    local okBV, bv = pcall(function()
+        local b = Instance.new("BodyVelocity")
+        b.Name = "SKXFlyVelocity"
+        b.Velocity = Vector3.new(0, 0.1, 0)
+        b.MaxForce = Vector3.new(9e9, 9e9, 9e9)
+        b.Parent = part
+        return b
+    end)
+    if not okBG or not okBV or not bg or not bv then
+        if okBG and bg then
             pcall(function()
                 bg:Destroy()
             end)
         end
+        if okBV and bv then
+            pcall(function()
+                bv:Destroy()
+            end)
+        end
+        log("fly rig create failed: " .. tostring(bg) .. " / " .. tostring(bv))
         return nil
     end
+
+    -- Animate off, freeze currently playing tracks (same idea as Fly GUI V3)
+    local animate = char:FindFirstChild("Animate")
+    local animateWasDisabled = nil
+    if animate then
+        local okPrev, prev = pcall(function()
+            return animate.Disabled
+        end)
+        if okPrev then
+            animateWasDisabled = prev
+            pcall(function()
+                animate.Disabled = true
+            end)
+        end
+    end
+    local tracks = {}
+    pcall(function()
+        for _, track in ipairs(hum:GetPlayingAnimationTracks()) do
+            tracks[#tracks + 1] = track
+            pcall(function()
+                track:AdjustSpeed(0)
+            end)
+        end
+    end)
+
+    -- Disable humanoid states, remember previous values for restoration
+    local savedStates = {}
+    pcall(function()
+        for _, state in ipairs(Enum.HumanoidStateType:GetEnumItems()) do
+            if state ~= Enum.HumanoidStateType.Dead and state ~= Enum.HumanoidStateType.None then
+                local wasEnabled = true
+                local okGet, en = pcall(function()
+                    return hum:GetStateEnabled(state)
+                end)
+                if okGet then
+                    wasEnabled = en == true
+                end
+                savedStates[state] = wasEnabled
+                pcall(function()
+                    hum:SetStateEnabled(state, false)
+                end)
+            end
+        end
+    end)
+
     pcall(function()
         hum.PlatformStand = true
     end)
+    pcall(function()
+        hum:ChangeState(Enum.HumanoidStateType.Swimming)
+    end)
+
     MoveFlyRig = {
         Char = char,
         Hum = hum,
         Root = root,
-        BV = bv,
+        Part = part,
         BG = bg,
+        BV = bv,
+        SavedStates = savedStates,
+        Animate = animate,
+        AnimateWasDisabled = animateWasDisabled,
+        Tracks = tracks,
     }
     return MoveFlyRig
 end
 
-local function MoveFlyStep()
+local function MoveFlyStep(dt)
     if not MoveState.Fly then
         return
     end
@@ -2947,53 +2979,60 @@ local function MoveFlyStep()
         return
     end
     local rig = MoveFlyRig
-    if not rig or rig.Root ~= root or rig.Hum ~= hum or not rig.BV or not rig.BG then
+    if
+        not rig
+        or rig.Char ~= char
+        or rig.Hum ~= hum
+        or rig.Root ~= root
+        or not rig.BG
+        or not rig.BV
+        or rig.BG.Parent ~= rig.Part
+        or rig.BV.Parent ~= rig.Part
+    then
         rig = MoveCreateFlyRig(char, hum, root)
         if not rig then
             return
         end
     end
+
     if not hum.PlatformStand then
         pcall(function()
             hum.PlatformStand = true
         end)
     end
-    local camera = workspace.CurrentCamera
-    local camCF = camera and camera.CFrame or root.CFrame
-    local move = Vector3.zero
-    if UserInputService:IsKeyDown(Enum.KeyCode.W) then
-        move = move + camCF.LookVector
+
+    -- TP-walk multiplier: repeat TranslateBy(MoveDirection) FlyMultiplier times per frame
+    local md = hum.MoveDirection
+    if md and md.Magnitude > 0 then
+        local n = math.clamp(math.floor(tonumber(MoveState.FlyMultiplier) or 1), MOVE_FLY_MULT_MIN, MOVE_FLY_MULT_MAX)
+        pcall(function()
+            for _ = 1, n do
+                char:TranslateBy(md)
+            end
+        end)
     end
-    if UserInputService:IsKeyDown(Enum.KeyCode.S) then
-        move = move - camCF.LookVector
-    end
-    if UserInputService:IsKeyDown(Enum.KeyCode.D) then
-        move = move + camCF.RightVector
-    end
-    if UserInputService:IsKeyDown(Enum.KeyCode.A) then
-        move = move - camCF.RightVector
-    end
+
+    -- Face the camera; no residual drift
+    local cam = workspace.CurrentCamera
+    pcall(function()
+        rig.BG.CFrame = cam and cam.CFrame or rig.Part.CFrame
+        rig.BV.Velocity = Vector3.zero
+    end)
+
+    -- UP / DOWN hold buttons
     local vertical = 0
-    if MoveState.FlyUpHeld or UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+    if MoveState.FlyUpHeld then
         vertical = vertical + 1
     end
-    if MoveState.FlyDownHeld or UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then
+    if MoveState.FlyDownHeld then
         vertical = vertical - 1
     end
-    if vertical ~= 0 then
-        move = move + Vector3.new(0, vertical, 0)
+    if vertical ~= 0 and dt and dt > 0 then
+        local delta = vertical * MOVE_FLY_VERTICAL_SPEED * math.min(dt, 0.1)
+        pcall(function()
+            root.CFrame = root.CFrame + Vector3.new(0, delta, 0)
+        end)
     end
-    local target = Vector3.zero
-    if move.Magnitude > 0.001 then
-        target = move.Unit * MoveState.FlySpeed
-    end
-    pcall(function()
-        rig.BV.Velocity = rig.BV.Velocity:Lerp(target, 0.35)
-    end)
-    pcall(function()
-        rig.BG.CFrame = CFrame.new(root.Position) * camCF.Rotation
-    end)
-    MoveForceNoClip()
 end
 
 local function MoveSetFly(on)
@@ -3001,45 +3040,36 @@ local function MoveSetFly(on)
     if MoveState.Fly == on then
         if on then
             local char, hum, root = MoveGetCharacter()
-            if char and hum and root and (not MoveFlyRig or MoveFlyRig.Root ~= root) then
+            if
+                char
+                and hum
+                and root
+                and (
+                    not MoveFlyRig
+                    or MoveFlyRig.Char ~= char
+                    or MoveFlyRig.Hum ~= hum
+                    or MoveFlyRig.Root ~= root
+                )
+            then
                 MoveCreateFlyRig(char, hum, root)
-                MoveStopRoot(root)
             end
         end
         MoveNotifyRefresh()
         return
     end
     MoveState.Fly = on
-    MoveState.FlyListening = false
     MoveState.FlyUpHeld = false
     MoveState.FlyDownHeld = false
     local char, hum, root = MoveGetCharacter()
     if on then
         if char and hum and root then
             MoveCreateFlyRig(char, hum, root)
-            MoveStopRoot(root)
-            log("fly: on (speed=" .. tostring(MoveState.FlySpeed) .. ")")
+            log("fly: on (x" .. tostring(MoveState.FlyMultiplier) .. ")")
         else
             log("fly: on (character not found yet, will attach)")
         end
     else
-        MoveDestroyFlyRig()
-        if hum then
-            pcall(function()
-                hum.PlatformStand = false
-            end)
-        end
-        if root then
-            MoveStopRoot(root)
-        end
-        if not MoveState.NoClip and char then
-            MoveRestoreCollisions()
-        end
-        if hum then
-            pcall(function()
-                hum:ChangeState(Enum.HumanoidStateType.Running)
-            end)
-        end
+        MoveRestoreFlightState()
         log("fly: off")
     end
     MoveNotifyRefresh()
@@ -3047,6 +3077,14 @@ end
 
 local function MoveToggleFly()
     MoveSetFly(not MoveState.Fly)
+end
+
+local function MoveSetFlyMultiplier(value)
+    local n = tonumber(value)
+    if n then
+        MoveState.FlyMultiplier = math.clamp(math.floor(n + 0.5), MOVE_FLY_MULT_MIN, MOVE_FLY_MULT_MAX)
+    end
+    MoveNotifyRefresh()
 end
 
 ------------------------------------------------------------------------
@@ -3100,7 +3138,7 @@ do
     end
 
     local ok, conn = pcall(function()
-        return RunService.Heartbeat:Connect(function()
+        return RunService.Heartbeat:Connect(function(dt)
             if not alive() then
                 return
             end
@@ -3110,7 +3148,7 @@ do
                 MoveForceNoClip()
             end
             if MoveState.Fly then
-                MoveFlyStep()
+                MoveFlyStep(dt)
             end
         end)
     end)
@@ -3131,7 +3169,6 @@ SKXOnUnload(function()
     MoveState.Fly = false
     MoveState.FlyUpHeld = false
     MoveState.FlyDownHeld = false
-    MoveState.FlyListening = false
     if MoveJumpConn then
         pcall(function()
             MoveJumpConn:Disconnect()
@@ -3150,11 +3187,10 @@ SKXOnUnload(function()
         end)
         MoveBindConn = nil
     end
-    MoveDestroyFlyRig()
+    MoveRestoreFlightState()
     local char, hum, root = MoveGetCharacter()
     if hum then
         pcall(function()
-            hum.PlatformStand = false
             if wasSpeed then
                 local savedSpeed = MoveOriginals.Speed[hum]
                 hum.WalkSpeed = savedSpeed ~= nil and savedSpeed or 16
@@ -3168,7 +3204,6 @@ SKXOnUnload(function()
                     hum.JumpPower = 50
                 end
             end
-            hum:ChangeState(Enum.HumanoidStateType.Running)
             MoveOriginals.Speed[hum] = nil
             MoveOriginals.Jump[hum] = nil
         end)
@@ -3177,7 +3212,10 @@ SKXOnUnload(function()
         MoveRestoreCollisions()
     end
     if root then
-        MoveStopRoot(root)
+        pcall(function()
+            root.AssemblyLinearVelocity = Vector3.zero
+            root.AssemblyAngularVelocity = Vector3.zero
+        end)
     end
     FlyGuiRefreshHook = nil
 end)
@@ -3189,8 +3227,10 @@ if env.SKX then
         ApplyAll = function()
             MoveApplySpeed()
             MoveApplyJump()
+            if MoveState.NoClip then
+                MoveForceNoClip()
+            end
         end,
-        ApplyPrefs = MoveApplyPrefs,
         SetSpeed = MoveSetSpeed,
         SetSpeedValue = MoveSetSpeedValue,
         SetJump = MoveSetJump,
@@ -3200,6 +3240,7 @@ if env.SKX then
         SetNoClip = MoveSetNoClip,
         SetFly = MoveSetFly,
         ToggleFly = MoveToggleFly,
+        SetFlyMultiplier = MoveSetFlyMultiplier,
         SetFlyHook = function(fn)
             FlyGuiRefreshHook = type(fn) == "function" and fn or nil
         end,
@@ -3208,7 +3249,7 @@ if env.SKX then
 end
 
 ------------------------------------------------------------------------
--- Movement tab UI: Fly GUI launcher + JumpPower / Infinite Jump / No-Clip
+-- Movement tab UI: Fly GUI launcher + Movement (WalkSpeed, JumpPower, InfJump, NoClip)
 ------------------------------------------------------------------------
 local MoveTab = env.SKX and env.SKX.Tabs and env.SKX.Tabs.Movement
 if MoveTab then
@@ -3249,6 +3290,41 @@ if MoveTab then
         Opened = true,
     })
 
+    local MoveTipPara = MoveSection:Paragraph({
+        Title = L("move_tip_title"),
+        Desc = L("move_tip_desc"),
+    })
+
+    local SpeedToggle = MoveSection:Toggle({
+        Title = L("move_speed_toggle"),
+        Desc = L("move_speed_toggle_desc"),
+        Value = false,
+        Icon = "move",
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            MoveSetSpeed(v == true)
+            log(("walkspeed: %s (%s)"):format(tostring(MoveState.SpeedOn), tostring(MoveState.SpeedValue)))
+        end,
+    })
+
+    local SpeedSlider = MoveSection:Slider({
+        Title = L("move_speed_slider"),
+        Desc = L("move_speed_slider_desc"),
+        Value = { Min = MOVE_SPEED_MIN, Max = MOVE_SPEED_MAX, Default = 60 },
+        Step = 1,
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            MoveState.SpeedValue = tonumber(v) or MoveState.SpeedValue
+            if MoveState.SpeedOn then
+                MoveApplySpeed()
+            end
+        end,
+    })
+
     local JumpToggle = MoveSection:Toggle({
         Title = L("move_jump_toggle"),
         Desc = L("move_jump_toggle_desc"),
@@ -3266,7 +3342,7 @@ if MoveTab then
     local JumpSlider = MoveSection:Slider({
         Title = L("move_jump_slider"),
         Desc = L("move_jump_slider_desc"),
-        Value = { Min = 50, Max = 500, Default = 100 },
+        Value = { Min = MOVE_JUMP_MIN, Max = MOVE_JUMP_MAX, Default = 100 },
         Step = 5,
         Callback = function(v)
             if not alive() then
@@ -3314,6 +3390,12 @@ if MoveTab then
         FlyOpenBtn:SetTitle(L("move_flygui_open"))
         FlyOpenBtn:SetDesc(L("move_flygui_open_desc"))
         setSectionTitleSafe(MoveSection, L("move_section_title"))
+        MoveTipPara:SetTitle(L("move_tip_title"))
+        MoveTipPara:SetDesc(L("move_tip_desc"))
+        SpeedToggle:SetTitle(L("move_speed_toggle"))
+        SpeedToggle:SetDesc(L("move_speed_toggle_desc"))
+        SpeedSlider:SetTitle(L("move_speed_slider"))
+        SpeedSlider:SetDesc(L("move_speed_slider_desc"))
         JumpToggle:SetTitle(L("move_jump_toggle"))
         JumpToggle:SetDesc(L("move_jump_toggle_desc"))
         JumpSlider:SetTitle(L("move_jump_slider"))
@@ -3327,10 +3409,14 @@ end
 
 -- ==================== 42_flygui.lua ====================
 --[[
-    Fragment 42_flygui: modern floating Fly GUI overlay (own UI).
-    Replaces the outdated bright Fly GUI V4 look: dark glass card, Fly on/off,
-    speed +/- (10..300, default 50), hold Up/Down, keybind (default F, rebindable),
-    drag by header, minimize and close. Works with SKX.Move fly engine.
+    Fragment 42_flygui: modern restyle of the Universal Fly Gui V3 panel.
+    Layout matches Fly Gui V3 (XNEO / XNEOFF/FlyGuiV3): compact 2-row panel
+      row 1: [UP]  [+]  [speed value]
+      row 2: [DOWN] [-] [FLY]
+    plus the V3 title, minimize and close controls (in a modern header bar) and
+    drag by the header. Mechanics are in 40_movement.lua: WASD = tpwalk with
+    speed multiplier (1..50), FLY toggles flight, UP/DOWN move vertically while
+    held, close hides the panel (reopen from Movement tab -> "Open Fly GUI").
     Status: built, syntax OK, waiting for Xeno verification ([UNVERIFIED]).
 ]]
 
@@ -3343,14 +3429,22 @@ local FlyGui = {
 }
 
 local FLY_GUI_WIDTH = 236
-local FLY_GUI_HEADER_H = 42
-local FLY_GUI_BODY_H = 218
+local FLY_GUI_HEADER_H = 34
+local FLY_GUI_BODY_H = 72
 local FLY_GUI_FULL_H = FLY_GUI_HEADER_H + FLY_GUI_BODY_H
-local FLY_GUI_SPEED_MIN = 10
-local FLY_GUI_SPEED_MAX = 300
-local FLY_GUI_SPEED_STEP = 5
-local FLY_GUI_DEFAULT_SPEED = 50
-local FLY_GUI_DEFAULT_KEYBIND = "F"
+local FLY_GUI_PAD = 10
+local FLY_GUI_ROW_H = 30
+local FLY_GUI_GAP = 6
+local FLY_GUI_ROW1_Y = 2
+local FLY_GUI_ROW2_Y = FLY_GUI_ROW1_Y + FLY_GUI_ROW_H + FLY_GUI_GAP
+local FLY_GUI_COL1_W = 56
+local FLY_GUI_COL2_W = 40
+local FLY_GUI_COL1_X = FLY_GUI_PAD
+local FLY_GUI_COL2_X = FLY_GUI_COL1_X + FLY_GUI_COL1_W + FLY_GUI_GAP
+local FLY_GUI_COL3_X = FLY_GUI_COL2_X + FLY_GUI_COL2_W + FLY_GUI_GAP
+local FLY_GUI_COL3_W = FLY_GUI_WIDTH - FLY_GUI_PAD - FLY_GUI_COL3_X
+local FLY_GUI_SPEED_MIN = 1
+local FLY_GUI_SPEED_MAX = 50
 
 local FLY_GUI_COLORS = {
     Bg = Color3.fromRGB(15, 17, 26),
@@ -3361,12 +3455,14 @@ local FLY_GUI_COLORS = {
     Accent = Color3.fromRGB(99, 102, 241),
     AccentHover = Color3.fromRGB(129, 140, 248),
     On = Color3.fromRGB(52, 211, 153),
-    Cyan = Color3.fromRGB(56, 189, 248),
     Text = Color3.fromRGB(241, 245, 249),
     Muted = Color3.fromRGB(148, 163, 184),
     Dim = Color3.fromRGB(100, 116, 139),
     Stroke = Color3.fromRGB(255, 255, 255),
+    Danger = Color3.fromRGB(190, 50, 70),
 }
+
+local FlyGuiRefresh
 
 local function flyGuiCorner(parent, radius)
     local corner = Instance.new("UICorner")
@@ -3414,7 +3510,7 @@ local function flyGuiButton(parent, name, text, position, size, radius)
     button.TextSize = 12
     button.TextColor3 = FLY_GUI_COLORS.Text
     button.Parent = parent
-    flyGuiCorner(button, radius or 10)
+    flyGuiCorner(button, radius or 9)
     return button
 end
 
@@ -3436,6 +3532,21 @@ local function flyGuiConnect(signal, fn)
         return flyGuiTrack(conn)
     end
     return nil
+end
+
+local function flyGuiHover(button, getBase, getHover, getTransparency)
+    flyGuiConnect(button.MouseEnter, function()
+        if getTransparency then
+            button.BackgroundTransparency = 0
+        end
+        button.BackgroundColor3 = getHover()
+    end)
+    flyGuiConnect(button.MouseLeave, function()
+        if getTransparency then
+            button.BackgroundTransparency = 1
+        end
+        button.BackgroundColor3 = getBase()
+    end)
 end
 
 local function flyGuiParent()
@@ -3461,54 +3572,44 @@ local function flyGuiParent()
     return nil
 end
 
-local FlyGuiRefresh
-local FlyGuiBuild
-
-local function flyGuiBindHold(button, stateKey)
+local function flyGuiBindHold(button, stateKey, baseColor)
     local C = FLY_GUI_COLORS
-    local function update(on)
-        MoveState[stateKey] = on == true
-        button.BackgroundColor3 = on and C.Accent or C.Card
-    end
-    flyGuiConnect(button.MouseEnter, function()
-        if not MoveState[stateKey] then
-            button.BackgroundColor3 = C.CardHover
+    local function setHeld(on)
+        on = on == true
+        if MoveState[stateKey] ~= on then
+            MoveState[stateKey] = on
+            if FlyGuiRefresh then
+                FlyGuiRefresh()
+            end
         end
-    end)
-    flyGuiConnect(button.MouseLeave, function()
-        update(false)
-        button.BackgroundColor3 = C.Card
-    end)
+    end
     flyGuiConnect(button.MouseButton1Down, function()
         if alive() then
-            update(true)
+            setHeld(true)
         end
     end)
     flyGuiConnect(button.MouseButton1Up, function()
-        update(false)
+        setHeld(false)
+    end)
+    flyGuiConnect(button.MouseLeave, function()
+        setHeld(false)
     end)
     flyGuiConnect(button.InputBegan, function(input)
         if input and input.UserInputType == Enum.UserInputType.Touch and alive() then
-            update(true)
+            setHeld(true)
         end
     end)
     flyGuiConnect(button.InputEnded, function(input)
         if input and input.UserInputType == Enum.UserInputType.Touch then
-            update(false)
+            setHeld(false)
         end
     end)
+    if baseColor then
+        button.BackgroundColor3 = baseColor
+    end
 end
 
-local function flyGuiHover(button, getBase, getHover)
-    flyGuiConnect(button.MouseEnter, function()
-        button.BackgroundColor3 = getHover()
-    end)
-    flyGuiConnect(button.MouseLeave, function()
-        button.BackgroundColor3 = getBase()
-    end)
-end
-
-FlyGuiBuild = function()
+local function FlyGuiBuild()
     if FlyGui.Ready then
         return true
     end
@@ -3534,6 +3635,7 @@ FlyGuiBuild = function()
     main.BorderSizePixel = 0
     main.Position = UDim2.new(0, 24, 0.42, 0)
     main.Size = UDim2.fromOffset(FLY_GUI_WIDTH, FLY_GUI_FULL_H)
+    main.Active = true
     main.Parent = root
     flyGuiCorner(main, 16)
     flyGuiStroke(main, C.Stroke, 0.88, 1)
@@ -3541,72 +3643,67 @@ FlyGuiBuild = function()
     local header = Instance.new("Frame")
     header.Name = "Header"
     header.BackgroundTransparency = 1
-    header.Active = true
     header.Position = UDim2.fromOffset(0, 0)
     header.Size = UDim2.new(1, 0, 0, FLY_GUI_HEADER_H)
     header.Parent = main
 
-    local accentLine = Instance.new("Frame")
-    accentLine.Name = "AccentLine"
-    accentLine.BackgroundColor3 = C.Accent
-    accentLine.BorderSizePixel = 0
-    accentLine.Position = UDim2.new(0, 14, 0, FLY_GUI_HEADER_H - 1)
-    accentLine.Size = UDim2.new(1, -28, 0, 2)
-    accentLine.ZIndex = 2
-    accentLine.Parent = main
-    flyGuiCorner(accentLine, 1)
-    local accentGradient = Instance.new("UIGradient")
-    accentGradient.Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, C.Accent),
-        ColorSequenceKeypoint.new(1, C.Cyan),
-    })
-    accentGradient.Rotation = 0
-    accentGradient.Parent = accentLine
+    local dragArea = Instance.new("Frame")
+    dragArea.Name = "DragArea"
+    dragArea.BackgroundTransparency = 1
+    dragArea.Active = true
+    dragArea.Position = UDim2.fromOffset(0, 0)
+    dragArea.Size = UDim2.new(1, -64, 0, FLY_GUI_HEADER_H)
+    dragArea.Parent = header
 
     local dot = Instance.new("Frame")
     dot.Name = "StatusDot"
     dot.BackgroundColor3 = C.Dim
     dot.BorderSizePixel = 0
-    dot.Position = UDim2.fromOffset(16, 16)
+    dot.Position = UDim2.fromOffset(14, 12)
     dot.Size = UDim2.fromOffset(9, 9)
-    dot.Parent = header
+    dot.Parent = dragArea
     flyGuiCorner(dot, 99)
 
     local titleLabel = flyGuiText(
-        header,
+        dragArea,
         "Title",
         L("flygui_title"),
-        UDim2.fromOffset(32, 0),
-        UDim2.new(1, -96, 0, FLY_GUI_HEADER_H),
+        UDim2.fromOffset(30, 0),
+        UDim2.new(1, -40, 0, FLY_GUI_HEADER_H),
         12,
         true,
         C.Text,
         Enum.TextXAlignment.Left
     )
 
-    local minBtn = flyGuiButton(header, "Minimize", "-", UDim2.new(1, -62, 0, 8), UDim2.fromOffset(26, 26), 8)
+    local minBtn = flyGuiButton(header, "Minimize", "-", UDim2.new(1, -56, 0, 5), UDim2.fromOffset(24, 24), 8)
     minBtn.BackgroundTransparency = 1
     minBtn.TextColor3 = C.Muted
     minBtn.TextSize = 16
-    minBtn.ZIndex = 3
+    flyGuiHover(
+        minBtn,
+        function()
+            return C.CardHover
+        end,
+        function()
+            return C.CardHover
+        end,
+        true
+    )
     flyGuiConnect(minBtn.MouseEnter, function()
-        minBtn.BackgroundTransparency = 0
-        minBtn.BackgroundColor3 = C.CardHover
         minBtn.TextColor3 = C.Text
     end)
     flyGuiConnect(minBtn.MouseLeave, function()
-        minBtn.BackgroundTransparency = 1
         minBtn.TextColor3 = C.Muted
     end)
 
-    local closeBtn = flyGuiButton(header, "Close", "×", UDim2.new(1, -34, 0, 8), UDim2.fromOffset(26, 26), 8)
+    local closeBtn = flyGuiButton(header, "Close", "×", UDim2.new(1, -28, 0, 5), UDim2.fromOffset(24, 24), 8)
     closeBtn.BackgroundTransparency = 1
     closeBtn.TextColor3 = C.Muted
     closeBtn.TextSize = 17
-    closeBtn.ZIndex = 3
     flyGuiConnect(closeBtn.MouseEnter, function()
         closeBtn.BackgroundTransparency = 0
-        closeBtn.BackgroundColor3 = Color3.fromRGB(190, 50, 70)
+        closeBtn.BackgroundColor3 = C.Danger
         closeBtn.TextColor3 = C.Text
     end)
     flyGuiConnect(closeBtn.MouseLeave, function()
@@ -3621,53 +3718,117 @@ FlyGuiBuild = function()
     body.Size = UDim2.new(1, 0, 0, FLY_GUI_BODY_H)
     body.Parent = main
 
-    local flyBtn = flyGuiButton(
+    -- Row 1: UP | + | speed
+    local upBtn = flyGuiButton(
         body,
-        "FlyButton",
-        L("flygui_fly_off"),
-        UDim2.fromOffset(12, 0),
-        UDim2.new(1, -24, 0, 44),
-        12
+        "UpButton",
+        L("flygui_up"),
+        UDim2.fromOffset(FLY_GUI_COL1_X, FLY_GUI_ROW1_Y),
+        UDim2.fromOffset(FLY_GUI_COL1_W, FLY_GUI_ROW_H),
+        9
     )
-    flyBtn.TextSize = 14
-    local flyBtnStroke = flyGuiStroke(flyBtn, C.Stroke, 0.9, 1)
-    flyGuiHover(
-        flyBtn,
-        function()
-            return MoveState.Fly and C.Accent or C.Card
-        end,
-        function()
-            return MoveState.Fly and C.AccentHover or C.CardHover
-        end
+    local plusBtn = flyGuiButton(
+        body,
+        "PlusButton",
+        "+",
+        UDim2.fromOffset(FLY_GUI_COL2_X, FLY_GUI_ROW1_Y),
+        UDim2.fromOffset(FLY_GUI_COL2_W, FLY_GUI_ROW_H),
+        9
     )
+    plusBtn.BackgroundColor3 = C.Btn
+    plusBtn.TextSize = 16
 
     local speedCard = Instance.new("Frame")
     speedCard.Name = "SpeedCard"
     speedCard.BackgroundColor3 = C.Card
     speedCard.BorderSizePixel = 0
-    speedCard.Position = UDim2.fromOffset(12, 54)
-    speedCard.Size = UDim2.new(1, -24, 0, 40)
+    speedCard.Position = UDim2.fromOffset(FLY_GUI_COL3_X, FLY_GUI_ROW1_Y)
+    speedCard.Size = UDim2.fromOffset(FLY_GUI_COL3_W, FLY_GUI_ROW_H)
     speedCard.Parent = body
-    flyGuiCorner(speedCard, 12)
+    flyGuiCorner(speedCard, 9)
 
     local speedLabel = flyGuiText(
         speedCard,
         "Label",
         L("flygui_speed"),
-        UDim2.fromOffset(12, 0),
-        UDim2.fromOffset(70, 40),
-        12,
+        UDim2.fromOffset(10, 0),
+        UDim2.new(1, -56, 0, FLY_GUI_ROW_H),
+        11,
         false,
         C.Muted,
         Enum.TextXAlignment.Left
     )
+    local speedValue = flyGuiText(
+        speedCard,
+        "Value",
+        tostring(MoveState.FlyMultiplier or 1),
+        UDim2.new(1, -46, 0, 0),
+        UDim2.fromOffset(38, FLY_GUI_ROW_H),
+        14,
+        true,
+        C.Text,
+        Enum.TextXAlignment.Right
+    )
 
-    local minusBtn = flyGuiButton(speedCard, "Minus", "-", UDim2.new(1, -112, 0, 5), UDim2.fromOffset(30, 30), 9)
+    -- Row 2: DOWN | - | FLY
+    local downBtn = flyGuiButton(
+        body,
+        "DownButton",
+        L("flygui_down"),
+        UDim2.fromOffset(FLY_GUI_COL1_X, FLY_GUI_ROW2_Y),
+        UDim2.fromOffset(FLY_GUI_COL1_W, FLY_GUI_ROW_H),
+        9
+    )
+    local minusBtn = flyGuiButton(
+        body,
+        "MinusButton",
+        "−",
+        UDim2.fromOffset(FLY_GUI_COL2_X, FLY_GUI_ROW2_Y),
+        UDim2.fromOffset(FLY_GUI_COL2_W, FLY_GUI_ROW_H),
+        9
+    )
     minusBtn.BackgroundColor3 = C.Btn
     minusBtn.TextSize = 16
-    local plusBtn = flyGuiButton(speedCard, "Plus", "+", UDim2.new(1, -34, 0, 5), UDim2.fromOffset(30, 30), 9)
-    plusBtn.BackgroundColor3 = C.Btn
-    plusBtn.TextSize = 16
+
+    local flyBtn = flyGuiButton(
+        body,
+        "FlyButton",
+        L("flygui_fly"),
+        UDim2.fromOffset(FLY_GUI_COL3_X, FLY_GUI_ROW2_Y),
+        UDim2.fromOffset(FLY_GUI_COL3_W, FLY_GUI_ROW_H),
+        9
+    )
+    flyBtn.TextSize = 13
+    local flyBtnStroke = flyGuiStroke(flyBtn, C.Stroke, 0.9, 1)
+
+    FlyGui.Root = root
+    FlyGui.Main = main
+    FlyGui.Body = body
+    FlyGui.Dot = dot
+    FlyGui.TitleLabel = titleLabel
+    FlyGui.SpeedLabel = speedLabel
+    FlyGui.SpeedValue = speedValue
+    FlyGui.UpBtn = upBtn
+    FlyGui.DownBtn = downBtn
+    FlyGui.PlusBtn = plusBtn
+    FlyGui.MinusBtn = minusBtn
+    FlyGui.FlyBtn = flyBtn
+    FlyGui.FlyBtnStroke = flyBtnStroke
+    FlyGui.MinBtn = minBtn
+    FlyGui.CloseBtn = closeBtn
+
+    --------------------------------------------------------------------
+    -- Hover colors
+    --------------------------------------------------------------------
+    flyGuiHover(
+        plusBtn,
+        function()
+            return C.Btn
+        end,
+        function()
+            return C.BtnHover
+        end
+    )
     flyGuiHover(
         minusBtn,
         function()
@@ -3678,110 +3839,32 @@ FlyGuiBuild = function()
         end
     )
     flyGuiHover(
-        plusBtn,
+        flyBtn,
         function()
-            return C.Btn
+            return MoveState.Fly and C.Accent or C.Card
         end,
         function()
-            return C.BtnHover
-        end
-    )
-
-    local speedValue = flyGuiText(
-        speedCard,
-        "Value",
-        tostring(MoveState.FlySpeed),
-        UDim2.new(1, -82, 0, 0),
-        UDim2.fromOffset(44, 40),
-        14,
-        true,
-        C.Text,
-        Enum.TextXAlignment.Center
-    )
-
-    local upBtn = flyGuiButton(
-        body,
-        "UpButton",
-        L("flygui_up"),
-        UDim2.fromOffset(12, 104),
-        UDim2.new(0.5, -16, 0, 40),
-        12
-    )
-    local downBtn = flyGuiButton(
-        body,
-        "DownButton",
-        L("flygui_down"),
-        UDim2.new(0.5, 4, 0, 104),
-        UDim2.new(0.5, -16, 0, 40),
-        12
-    )
-
-    local keyLabel = flyGuiText(
-        body,
-        "KeyLabel",
-        L("flygui_key"),
-        UDim2.fromOffset(14, 154),
-        UDim2.fromOffset(64, 30),
-        12,
-        false,
-        C.Muted,
-        Enum.TextXAlignment.Left
-    )
-    local keyBtn = flyGuiButton(body, "KeyButton", FLY_GUI_DEFAULT_KEYBIND, UDim2.fromOffset(80, 154), UDim2.fromOffset(74, 30), 9)
-    keyBtn.BackgroundColor3 = C.Btn
-    keyBtn.TextSize = 12
-    local resetBtn = flyGuiButton(body, "ResetButton", L("flygui_reset"), UDim2.new(1, -70, 0, 154), UDim2.fromOffset(58, 30), 9)
-    resetBtn.BackgroundColor3 = C.Card
-    resetBtn.TextColor3 = C.Muted
-    resetBtn.TextSize = 11
-    flyGuiHover(
-        keyBtn,
-        function()
-            return MoveState.FlyListening and C.Accent or C.Btn
-        end,
-        function()
-            return MoveState.FlyListening and C.AccentHover or C.BtnHover
+            return MoveState.Fly and C.AccentHover or C.CardHover
         end
     )
     flyGuiHover(
-        resetBtn,
+        upBtn,
         function()
-            return C.Card
+            return MoveState.FlyUpHeld and C.Accent or C.Card
         end,
         function()
-            return C.CardHover
+            return MoveState.FlyUpHeld and C.Accent or C.CardHover
         end
     )
-
-    local hint = flyGuiText(
-        body,
-        "Hint",
-        L("flygui_hint"),
-        UDim2.fromOffset(12, 190),
-        UDim2.new(1, -24, 0, 20),
-        10,
-        false,
-        C.Dim,
-        Enum.TextXAlignment.Center
+    flyGuiHover(
+        downBtn,
+        function()
+            return MoveState.FlyDownHeld and C.Accent or C.Card
+        end,
+        function()
+            return MoveState.FlyDownHeld and C.Accent or C.CardHover
+        end
     )
-
-    FlyGui.Root = root
-    FlyGui.Main = main
-    FlyGui.Body = body
-    FlyGui.Dot = dot
-    FlyGui.TitleLabel = titleLabel
-    FlyGui.FlyBtn = flyBtn
-    FlyGui.FlyBtnStroke = flyBtnStroke
-    FlyGui.SpeedLabel = speedLabel
-    FlyGui.SpeedValue = speedValue
-    FlyGui.UpBtn = upBtn
-    FlyGui.DownBtn = downBtn
-    FlyGui.KeyLabel = keyLabel
-    FlyGui.KeyBtn = keyBtn
-    FlyGui.ResetBtn = resetBtn
-    FlyGui.Hint = hint
-    FlyGui.MinBtn = minBtn
-    FlyGui.CloseBtn = closeBtn
 
     --------------------------------------------------------------------
     -- Callbacks
@@ -3790,75 +3873,74 @@ FlyGuiBuild = function()
         if not alive() then
             return
         end
-        MoveState.FlyListening = false
         MoveToggleFly()
     end)
 
-    local function stepSpeed(delta)
-        if not alive() then
-            return
-        end
-        local value = math.clamp(
-            MoveState.FlySpeed + delta,
-            FLY_GUI_SPEED_MIN,
-            FLY_GUI_SPEED_MAX
-        )
-        MoveState.FlySpeed = value
-        if env.SKX and env.SKX.Config and type(env.SKX.Config.SetFlyPrefs) == "function" then
-            pcall(env.SKX.Config.SetFlyPrefs, value, nil)
-        end
-        FlyGuiRefresh()
-    end
-    flyGuiConnect(minusBtn.MouseButton1Click, function()
-        stepSpeed(-FLY_GUI_SPEED_STEP)
-    end)
     flyGuiConnect(plusBtn.MouseButton1Click, function()
-        stepSpeed(FLY_GUI_SPEED_STEP)
-    end)
-
-    flyGuiBindHold(upBtn, "FlyUpHeld")
-    flyGuiBindHold(downBtn, "FlyDownHeld")
-
-    flyGuiConnect(keyBtn.MouseButton1Click, function()
         if not alive() then
             return
         end
-        MoveState.FlyListening = not MoveState.FlyListening
-        log("flygui keybind listen: " .. tostring(MoveState.FlyListening))
-        FlyGuiRefresh()
+        local value = math.clamp((tonumber(MoveState.FlyMultiplier) or 1) + 1, FLY_GUI_SPEED_MIN, FLY_GUI_SPEED_MAX)
+        if env.SKX and env.SKX.Move and type(env.SKX.Move.SetFlyMultiplier) == "function" then
+            env.SKX.Move.SetFlyMultiplier(value)
+        else
+            MoveState.FlyMultiplier = value
+            if FlyGuiRefresh then
+                FlyGuiRefresh()
+            end
+        end
+        log("flygui speed: x" .. tostring(value))
     end)
 
-    flyGuiConnect(resetBtn.MouseButton1Click, function()
+    flyGuiConnect(minusBtn.MouseButton1Click, function()
         if not alive() then
             return
         end
-        MoveState.FlyListening = false
-        MoveState.FlyKeybind = Enum.KeyCode.F
-        if env.SKX and env.SKX.Config and type(env.SKX.Config.SetFlyPrefs) == "function" then
-            pcall(env.SKX.Config.SetFlyPrefs, nil, FLY_GUI_DEFAULT_KEYBIND)
+        local value = math.clamp((tonumber(MoveState.FlyMultiplier) or 1) - 1, FLY_GUI_SPEED_MIN, FLY_GUI_SPEED_MAX)
+        if env.SKX and env.SKX.Move and type(env.SKX.Move.SetFlyMultiplier) == "function" then
+            env.SKX.Move.SetFlyMultiplier(value)
+        else
+            MoveState.FlyMultiplier = value
+            if FlyGuiRefresh then
+                FlyGuiRefresh()
+            end
         end
-        FlyGuiRefresh()
+        log("flygui speed: x" .. tostring(value))
     end)
+
+    flyGuiBindHold(upBtn, "FlyUpHeld", C.Card)
+    flyGuiBindHold(downBtn, "FlyDownHeld", C.Card)
 
     flyGuiConnect(minBtn.MouseButton1Click, function()
+        if not alive() then
+            return
+        end
         MoveState.FlyGuiMinimized = not MoveState.FlyGuiMinimized
-        FlyGuiRefresh()
+        if FlyGuiRefresh then
+            FlyGuiRefresh()
+        end
     end)
 
     flyGuiConnect(closeBtn.MouseButton1Click, function()
         MoveState.FlyGuiOpen = false
-        MoveState.FlyListening = false
         MoveState.FlyUpHeld = false
         MoveState.FlyDownHeld = false
         root.Enabled = false
+        log("flygui: closed")
     end)
 
-    -- Drag by header
+    -- Drag by the header (title area)
     local dragActive = false
     local dragStartMouse = Vector2.new()
     local dragStartPos = UDim2.new()
-    flyGuiConnect(header.InputBegan, function(input)
-        if input and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+    flyGuiConnect(dragArea.InputBegan, function(input)
+        if
+            input
+            and (
+                input.UserInputType == Enum.UserInputType.MouseButton1
+                or input.UserInputType == Enum.UserInputType.Touch
+            )
+        then
             dragActive = true
             dragStartMouse = input.Position
             dragStartPos = main.Position
@@ -3868,7 +3950,10 @@ FlyGuiBuild = function()
         if not dragActive or not input then
             return
         end
-        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+        if
+            input.UserInputType == Enum.UserInputType.MouseMovement
+            or input.UserInputType == Enum.UserInputType.Touch
+        then
             local delta = input.Position - dragStartMouse
             main.Position = UDim2.new(
                 dragStartPos.X.Scale,
@@ -3879,43 +3964,21 @@ FlyGuiBuild = function()
         end
     end)
     flyGuiConnect(UserInputService.InputEnded, function(input)
-        if input and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+        if
+            input
+            and (
+                input.UserInputType == Enum.UserInputType.MouseButton1
+                or input.UserInputType == Enum.UserInputType.Touch
+            )
+        then
             dragActive = false
             if MoveState.FlyUpHeld or MoveState.FlyDownHeld then
                 MoveState.FlyUpHeld = false
                 MoveState.FlyDownHeld = false
-                FlyGuiRefresh()
-            end
-        end
-    end)
-
-    -- Keybind capture / fly toggle
-    flyGuiConnect(UserInputService.InputBegan, function(input, gameProcessed)
-        if not alive() or not input then
-            return
-        end
-        if MoveState.FlyListening then
-            local keyCode = input.KeyCode
-            if keyCode ~= Enum.KeyCode.Unknown then
-                if keyCode == Enum.KeyCode.Escape then
-                    MoveState.FlyListening = false
-                else
-                    MoveState.FlyKeybind = keyCode
-                    MoveState.FlyListening = false
-                    if env.SKX and env.SKX.Config and type(env.SKX.Config.SetFlyPrefs) == "function" then
-                        pcall(env.SKX.Config.SetFlyPrefs, nil, keyCode.Name)
-                    end
-                    log("fly keybind: " .. tostring(keyCode.Name))
+                if FlyGuiRefresh then
+                    FlyGuiRefresh()
                 end
-                FlyGuiRefresh()
             end
-            return
-        end
-        if gameProcessed then
-            return
-        end
-        if input.KeyCode == MoveState.FlyKeybind then
-            MoveToggleFly()
         end
     end)
 
@@ -3930,39 +3993,26 @@ FlyGuiRefresh = function()
     local C = FLY_GUI_COLORS
     local flying = MoveState.Fly == true
     local minimized = MoveState.FlyGuiMinimized == true
-    local listening = MoveState.FlyListening == true
 
     FlyGui.TitleLabel.Text = L("flygui_title")
-    FlyGui.FlyBtn.Text = flying and L("flygui_fly_on") or L("flygui_fly_off")
+    FlyGui.SpeedLabel.Text = L("flygui_speed")
+    FlyGui.SpeedValue.Text = tostring(MoveState.FlyMultiplier or 1)
+
+    FlyGui.UpBtn.Text = L("flygui_up")
+    FlyGui.DownBtn.Text = L("flygui_down")
+    FlyGui.FlyBtn.Text = L("flygui_fly")
+
     FlyGui.FlyBtn.BackgroundColor3 = flying and C.Accent or C.Card
     FlyGui.FlyBtnStroke.Color = flying and C.AccentHover or C.Stroke
     FlyGui.FlyBtnStroke.Transparency = flying and 0.45 or 0.9
     FlyGui.Dot.BackgroundColor3 = flying and C.On or C.Dim
 
-    FlyGui.SpeedLabel.Text = L("flygui_speed")
-    FlyGui.SpeedValue.Text = tostring(MoveState.FlySpeed)
-
-    FlyGui.UpBtn.Text = L("flygui_up")
-    FlyGui.DownBtn.Text = L("flygui_down")
     FlyGui.UpBtn.BackgroundColor3 = MoveState.FlyUpHeld and C.Accent or C.Card
     FlyGui.DownBtn.BackgroundColor3 = MoveState.FlyDownHeld and C.Accent or C.Card
 
-    FlyGui.KeyLabel.Text = L("flygui_key")
-    local keyName = "F"
-    if MoveState.FlyKeybind then
-        local ok, name = pcall(function()
-            return MoveState.FlyKeybind.Name
-        end)
-        if ok and type(name) == "string" and name ~= "" then
-            keyName = name
-        end
-    end
-    FlyGui.KeyBtn.Text = listening and L("flygui_listen") or keyName
-    FlyGui.KeyBtn.BackgroundColor3 = listening and C.Accent or C.Btn
-    FlyGui.ResetBtn.Text = L("flygui_reset")
-    FlyGui.Hint.Text = L("flygui_hint")
-
     FlyGui.MinBtn.Text = minimized and "+" or "-"
+    FlyGui.CloseBtn.Text = "×"
+
     FlyGui.Body.Visible = not minimized
     local targetHeight = minimized and FLY_GUI_HEADER_H or FLY_GUI_FULL_H
     if FlyGui.Main.Size.Y.Offset ~= targetHeight then
@@ -3995,7 +4045,6 @@ if env.SKX and env.SKX.Move then
             return
         end
         MoveState.FlyGuiOpen = false
-        MoveState.FlyListening = false
         MoveState.FlyUpHeld = false
         MoveState.FlyDownHeld = false
         if FlyGui.Root then
@@ -4005,11 +4054,11 @@ if env.SKX and env.SKX.Move then
 
     env.SKX.Move.RefreshFlyGui = FlyGuiRefresh
 
-    local built, buildErr = pcall(FlyGuiBuild)
-    if built and buildErr then
+    local ok, built = pcall(FlyGuiBuild)
+    if ok and built then
         env.SKX.Move.OpenFlyGui()
     else
-        log("flygui init failed: " .. tostring(buildErr))
+        log("flygui init failed: " .. tostring(built))
     end
 
     SKXBindText(function()
@@ -4029,6 +4078,9 @@ SKXOnUnload(function()
             FlyGui.Root:Destroy()
         end)
     end
+    MoveState.FlyGuiOpen = false
+    MoveState.FlyUpHeld = false
+    MoveState.FlyDownHeld = false
     FlyGui.Root = nil
     FlyGui.Main = nil
     FlyGui.Body = nil

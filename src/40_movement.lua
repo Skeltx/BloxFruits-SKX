@@ -1,8 +1,13 @@
 --[[
     Fragment 40_movement: movement logic + Movement tab.
-    Features: JumpPower, Infinite Jump, No-Clip, fly engine (BodyVelocity + BodyGyro).
-    WalkSpeed UI was replaced by Fly GUI (see 42_flygui.lua); the internal WalkSpeed
-    API is kept and now reapplied every frame (fix for the game resetting it).
+    Features: WalkSpeed (UI restored, applied every frame), JumpPower, Infinite Jump,
+    No-Clip, and Universal Fly Gui V3 style fly engine:
+      - WASD movement via repeated Character:TranslateBy(Humanoid.MoveDirection)
+        (tpwalk multiplier, 1..50) per Heartbeat;
+      - BodyGyro on Torso (R6) / UpperTorso (R15) facing the camera + BodyVelocity;
+      - Humanoid states disabled + PlatformStand + Animate disabled / tracks frozen;
+      - UP/DOWN buttons move the character vertically while held.
+    Fly panel UI lives in 42_flygui.lua.
     Status: built, syntax OK, waiting for Xeno verification ([UNVERIFIED]).
 ]]
 
@@ -14,14 +19,20 @@ local MoveState = {
     InfJump = false,
     NoClip = false,
     Fly = false,
-    FlySpeed = 50,
-    FlyKeybind = Enum.KeyCode.F,
-    FlyListening = false,
+    FlyMultiplier = 1,
     FlyUpHeld = false,
     FlyDownHeld = false,
-    FlyGuiMinimized = false,
     FlyGuiOpen = false,
+    FlyGuiMinimized = false,
 }
+
+local MOVE_SPEED_MIN = 16
+local MOVE_SPEED_MAX = 300
+local MOVE_JUMP_MIN = 50
+local MOVE_JUMP_MAX = 500
+local MOVE_FLY_MULT_MIN = 1
+local MOVE_FLY_MULT_MAX = 50
+local MOVE_FLY_VERTICAL_SPEED = 30
 
 local MoveOriginals = {
     Speed = setmetatable({}, { __mode = "k" }),
@@ -58,48 +69,8 @@ local function MoveNotifyRefresh()
     end
 end
 
--- Load persisted Fly GUI preferences (config is loaded in 15_config before this fragment).
-do
-    local cfg = env.SKX and env.SKX.Config
-    if cfg and type(cfg.GetFlyPrefs) == "function" then
-        local ok, speed, keybind = pcall(cfg.GetFlyPrefs)
-        if ok then
-            if type(speed) == "number" then
-                MoveState.FlySpeed = math.clamp(math.floor(speed + 0.5), 10, 300)
-            end
-            if type(keybind) == "string" and keybind ~= "" then
-                local okKey, keyCode = pcall(function()
-                    return Enum.KeyCode[keybind]
-                end)
-                if okKey and keyCode ~= nil and keyCode ~= Enum.KeyCode.Unknown then
-                    MoveState.FlyKeybind = keyCode
-                end
-            end
-        end
-    end
-end
-
-local function MoveApplyPrefs(speed, keybind)
-    if speed ~= nil then
-        local n = tonumber(speed)
-        if n then
-            MoveState.FlySpeed = math.clamp(math.floor(n + 0.5), 10, 300)
-        end
-    end
-    if type(keybind) == "string" and keybind ~= "" then
-        local okKey, keyCode = pcall(function()
-            return Enum.KeyCode[keybind]
-        end)
-        if okKey and keyCode ~= nil and keyCode ~= Enum.KeyCode.Unknown then
-            MoveState.FlyKeybind = keyCode
-        end
-    end
-    MoveState.FlyListening = false
-    MoveNotifyRefresh()
-end
-
 ------------------------------------------------------------------------
--- WalkSpeed (API only; per-frame apply so the game cannot reset it)
+-- WalkSpeed (applied every frame so the game cannot reset it)
 ------------------------------------------------------------------------
 local function MoveApplySpeed()
     local _, hum = MoveGetCharacter()
@@ -135,7 +106,7 @@ end
 local function MoveSetSpeedValue(value)
     local n = tonumber(value)
     if n then
-        MoveState.SpeedValue = math.clamp(n, 16, 300)
+        MoveState.SpeedValue = math.clamp(n, MOVE_SPEED_MIN, MOVE_SPEED_MAX)
     end
     if MoveState.SpeedOn then
         MoveApplySpeed()
@@ -182,7 +153,7 @@ local function MoveSetJump(on)
 end
 
 ------------------------------------------------------------------------
--- No-Clip (shared collision state for No-Clip toggle and Fly)
+-- No-Clip
 ------------------------------------------------------------------------
 local function MoveForceNoClip()
     local char = MoveGetCharacter()
@@ -228,22 +199,39 @@ local function MoveSetNoClip(on)
     MoveState.NoClip = on == true
     if MoveState.NoClip then
         MoveForceNoClip()
-    elseif not MoveState.Fly then
+    else
         MoveRestoreCollisions()
     end
 end
 
 ------------------------------------------------------------------------
--- Fly engine (BodyVelocity + BodyGyro + PlatformStand + noclip)
+-- Fly engine (Universal Fly Gui V3 style)
 ------------------------------------------------------------------------
-local function MoveStopRoot(root)
-    if not root then
-        return
-    end
+local function MoveGetRigPart(char, hum, root)
+    local isR6 = false
     pcall(function()
-        root.AssemblyLinearVelocity = Vector3.zero
-        root.AssemblyAngularVelocity = Vector3.zero
+        isR6 = hum.RigType == Enum.HumanoidRigType.R6
     end)
+    if isR6 then
+        local torso = char:FindFirstChild("Torso")
+        if torso and torso:IsA("BasePart") then
+            return torso
+        end
+    else
+        local upper = char:FindFirstChild("UpperTorso")
+        if upper and upper:IsA("BasePart") then
+            return upper
+        end
+    end
+    local upper = char:FindFirstChild("UpperTorso")
+    if upper and upper:IsA("BasePart") then
+        return upper
+    end
+    local torso = char:FindFirstChild("Torso")
+    if torso and torso:IsA("BasePart") then
+        return torso
+    end
+    return root
 end
 
 local function MoveDestroyFlyRig()
@@ -252,65 +240,178 @@ local function MoveDestroyFlyRig()
         return
     end
     MoveFlyRig = nil
-    if rig.BV then
-        pcall(function()
-            rig.BV:Destroy()
-        end)
-    end
     if rig.BG then
         pcall(function()
             rig.BG:Destroy()
         end)
     end
+    if rig.BV then
+        pcall(function()
+            rig.BV:Destroy()
+        end)
+    end
+end
+
+local function MoveRestoreFlightState()
+    local rig = MoveFlyRig
+    MoveDestroyFlyRig()
+    if not rig then
+        return
+    end
+    local hum = rig.Hum
+    if hum then
+        if rig.SavedStates then
+            for state, wasEnabled in pairs(rig.SavedStates) do
+                pcall(function()
+                    hum:SetStateEnabled(state, wasEnabled)
+                end)
+            end
+        else
+            local okStates, states = pcall(function()
+                return Enum.HumanoidStateType:GetEnumItems()
+            end)
+            if okStates and states then
+                for _, state in ipairs(states) do
+                    if state ~= Enum.HumanoidStateType.Dead and state ~= Enum.HumanoidStateType.None then
+                        pcall(function()
+                            hum:SetStateEnabled(state, true)
+                        end)
+                    end
+                end
+            end
+        end
+        pcall(function()
+            hum.PlatformStand = false
+        end)
+        pcall(function()
+            hum:ChangeState(Enum.HumanoidStateType.RunningNoPhysics)
+        end)
+    end
+    if rig.Animate then
+        pcall(function()
+            rig.Animate.Disabled = rig.AnimateWasDisabled == true
+        end)
+    end
+    if rig.Tracks then
+        for _, track in ipairs(rig.Tracks) do
+            pcall(function()
+                track:AdjustSpeed(1)
+            end)
+        end
+    end
+    if rig.Root then
+        pcall(function()
+            rig.Root.AssemblyLinearVelocity = Vector3.zero
+            rig.Root.AssemblyAngularVelocity = Vector3.zero
+        end)
+    end
 end
 
 local function MoveCreateFlyRig(char, hum, root)
-    MoveDestroyFlyRig()
-    local okBV, bv = pcall(function()
-        local b = Instance.new("BodyVelocity")
-        b.Name = "SKXFlyVelocity"
-        b.MaxForce = Vector3.new(9e9, 9e9, 9e9)
-        b.Velocity = Vector3.zero
-        b.Parent = root
-        return b
-    end)
+    MoveRestoreFlightState()
+    local part = MoveGetRigPart(char, hum, root)
+    if not part then
+        return nil
+    end
     local okBG, bg = pcall(function()
         local g = Instance.new("BodyGyro")
         g.Name = "SKXFlyGyro"
+        g.P = 9e4
         g.MaxTorque = Vector3.new(9e9, 9e9, 9e9)
-        g.P = 1e4
-        g.CFrame = root.CFrame
-        g.Parent = root
+        g.CFrame = part.CFrame
+        g.Parent = part
         return g
     end)
-    if not okBV or not okBG or not bv or not bg then
-        log("fly rig create failed: " .. tostring(bv) .. " / " .. tostring(bg))
-        if okBV and typeof(bv) == "Instance" then
-            pcall(function()
-                bv:Destroy()
-            end)
-        end
-        if okBG and typeof(bg) == "Instance" then
+    local okBV, bv = pcall(function()
+        local b = Instance.new("BodyVelocity")
+        b.Name = "SKXFlyVelocity"
+        b.Velocity = Vector3.new(0, 0.1, 0)
+        b.MaxForce = Vector3.new(9e9, 9e9, 9e9)
+        b.Parent = part
+        return b
+    end)
+    if not okBG or not okBV or not bg or not bv then
+        if okBG and bg then
             pcall(function()
                 bg:Destroy()
             end)
         end
+        if okBV and bv then
+            pcall(function()
+                bv:Destroy()
+            end)
+        end
+        log("fly rig create failed: " .. tostring(bg) .. " / " .. tostring(bv))
         return nil
     end
+
+    -- Animate off, freeze currently playing tracks (same idea as Fly GUI V3)
+    local animate = char:FindFirstChild("Animate")
+    local animateWasDisabled = nil
+    if animate then
+        local okPrev, prev = pcall(function()
+            return animate.Disabled
+        end)
+        if okPrev then
+            animateWasDisabled = prev
+            pcall(function()
+                animate.Disabled = true
+            end)
+        end
+    end
+    local tracks = {}
+    pcall(function()
+        for _, track in ipairs(hum:GetPlayingAnimationTracks()) do
+            tracks[#tracks + 1] = track
+            pcall(function()
+                track:AdjustSpeed(0)
+            end)
+        end
+    end)
+
+    -- Disable humanoid states, remember previous values for restoration
+    local savedStates = {}
+    pcall(function()
+        for _, state in ipairs(Enum.HumanoidStateType:GetEnumItems()) do
+            if state ~= Enum.HumanoidStateType.Dead and state ~= Enum.HumanoidStateType.None then
+                local wasEnabled = true
+                local okGet, en = pcall(function()
+                    return hum:GetStateEnabled(state)
+                end)
+                if okGet then
+                    wasEnabled = en == true
+                end
+                savedStates[state] = wasEnabled
+                pcall(function()
+                    hum:SetStateEnabled(state, false)
+                end)
+            end
+        end
+    end)
+
     pcall(function()
         hum.PlatformStand = true
     end)
+    pcall(function()
+        hum:ChangeState(Enum.HumanoidStateType.Swimming)
+    end)
+
     MoveFlyRig = {
         Char = char,
         Hum = hum,
         Root = root,
-        BV = bv,
+        Part = part,
         BG = bg,
+        BV = bv,
+        SavedStates = savedStates,
+        Animate = animate,
+        AnimateWasDisabled = animateWasDisabled,
+        Tracks = tracks,
     }
     return MoveFlyRig
 end
 
-local function MoveFlyStep()
+local function MoveFlyStep(dt)
     if not MoveState.Fly then
         return
     end
@@ -320,53 +421,60 @@ local function MoveFlyStep()
         return
     end
     local rig = MoveFlyRig
-    if not rig or rig.Root ~= root or rig.Hum ~= hum or not rig.BV or not rig.BG then
+    if
+        not rig
+        or rig.Char ~= char
+        or rig.Hum ~= hum
+        or rig.Root ~= root
+        or not rig.BG
+        or not rig.BV
+        or rig.BG.Parent ~= rig.Part
+        or rig.BV.Parent ~= rig.Part
+    then
         rig = MoveCreateFlyRig(char, hum, root)
         if not rig then
             return
         end
     end
+
     if not hum.PlatformStand then
         pcall(function()
             hum.PlatformStand = true
         end)
     end
-    local camera = workspace.CurrentCamera
-    local camCF = camera and camera.CFrame or root.CFrame
-    local move = Vector3.zero
-    if UserInputService:IsKeyDown(Enum.KeyCode.W) then
-        move = move + camCF.LookVector
+
+    -- TP-walk multiplier: repeat TranslateBy(MoveDirection) FlyMultiplier times per frame
+    local md = hum.MoveDirection
+    if md and md.Magnitude > 0 then
+        local n = math.clamp(math.floor(tonumber(MoveState.FlyMultiplier) or 1), MOVE_FLY_MULT_MIN, MOVE_FLY_MULT_MAX)
+        pcall(function()
+            for _ = 1, n do
+                char:TranslateBy(md)
+            end
+        end)
     end
-    if UserInputService:IsKeyDown(Enum.KeyCode.S) then
-        move = move - camCF.LookVector
-    end
-    if UserInputService:IsKeyDown(Enum.KeyCode.D) then
-        move = move + camCF.RightVector
-    end
-    if UserInputService:IsKeyDown(Enum.KeyCode.A) then
-        move = move - camCF.RightVector
-    end
+
+    -- Face the camera; no residual drift
+    local cam = workspace.CurrentCamera
+    pcall(function()
+        rig.BG.CFrame = cam and cam.CFrame or rig.Part.CFrame
+        rig.BV.Velocity = Vector3.zero
+    end)
+
+    -- UP / DOWN hold buttons
     local vertical = 0
-    if MoveState.FlyUpHeld or UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+    if MoveState.FlyUpHeld then
         vertical = vertical + 1
     end
-    if MoveState.FlyDownHeld or UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then
+    if MoveState.FlyDownHeld then
         vertical = vertical - 1
     end
-    if vertical ~= 0 then
-        move = move + Vector3.new(0, vertical, 0)
+    if vertical ~= 0 and dt and dt > 0 then
+        local delta = vertical * MOVE_FLY_VERTICAL_SPEED * math.min(dt, 0.1)
+        pcall(function()
+            root.CFrame = root.CFrame + Vector3.new(0, delta, 0)
+        end)
     end
-    local target = Vector3.zero
-    if move.Magnitude > 0.001 then
-        target = move.Unit * MoveState.FlySpeed
-    end
-    pcall(function()
-        rig.BV.Velocity = rig.BV.Velocity:Lerp(target, 0.35)
-    end)
-    pcall(function()
-        rig.BG.CFrame = CFrame.new(root.Position) * camCF.Rotation
-    end)
-    MoveForceNoClip()
 end
 
 local function MoveSetFly(on)
@@ -374,45 +482,36 @@ local function MoveSetFly(on)
     if MoveState.Fly == on then
         if on then
             local char, hum, root = MoveGetCharacter()
-            if char and hum and root and (not MoveFlyRig or MoveFlyRig.Root ~= root) then
+            if
+                char
+                and hum
+                and root
+                and (
+                    not MoveFlyRig
+                    or MoveFlyRig.Char ~= char
+                    or MoveFlyRig.Hum ~= hum
+                    or MoveFlyRig.Root ~= root
+                )
+            then
                 MoveCreateFlyRig(char, hum, root)
-                MoveStopRoot(root)
             end
         end
         MoveNotifyRefresh()
         return
     end
     MoveState.Fly = on
-    MoveState.FlyListening = false
     MoveState.FlyUpHeld = false
     MoveState.FlyDownHeld = false
     local char, hum, root = MoveGetCharacter()
     if on then
         if char and hum and root then
             MoveCreateFlyRig(char, hum, root)
-            MoveStopRoot(root)
-            log("fly: on (speed=" .. tostring(MoveState.FlySpeed) .. ")")
+            log("fly: on (x" .. tostring(MoveState.FlyMultiplier) .. ")")
         else
             log("fly: on (character not found yet, will attach)")
         end
     else
-        MoveDestroyFlyRig()
-        if hum then
-            pcall(function()
-                hum.PlatformStand = false
-            end)
-        end
-        if root then
-            MoveStopRoot(root)
-        end
-        if not MoveState.NoClip and char then
-            MoveRestoreCollisions()
-        end
-        if hum then
-            pcall(function()
-                hum:ChangeState(Enum.HumanoidStateType.Running)
-            end)
-        end
+        MoveRestoreFlightState()
         log("fly: off")
     end
     MoveNotifyRefresh()
@@ -420,6 +519,14 @@ end
 
 local function MoveToggleFly()
     MoveSetFly(not MoveState.Fly)
+end
+
+local function MoveSetFlyMultiplier(value)
+    local n = tonumber(value)
+    if n then
+        MoveState.FlyMultiplier = math.clamp(math.floor(n + 0.5), MOVE_FLY_MULT_MIN, MOVE_FLY_MULT_MAX)
+    end
+    MoveNotifyRefresh()
 end
 
 ------------------------------------------------------------------------
@@ -473,7 +580,7 @@ do
     end
 
     local ok, conn = pcall(function()
-        return RunService.Heartbeat:Connect(function()
+        return RunService.Heartbeat:Connect(function(dt)
             if not alive() then
                 return
             end
@@ -483,7 +590,7 @@ do
                 MoveForceNoClip()
             end
             if MoveState.Fly then
-                MoveFlyStep()
+                MoveFlyStep(dt)
             end
         end)
     end)
@@ -504,7 +611,6 @@ SKXOnUnload(function()
     MoveState.Fly = false
     MoveState.FlyUpHeld = false
     MoveState.FlyDownHeld = false
-    MoveState.FlyListening = false
     if MoveJumpConn then
         pcall(function()
             MoveJumpConn:Disconnect()
@@ -523,11 +629,10 @@ SKXOnUnload(function()
         end)
         MoveBindConn = nil
     end
-    MoveDestroyFlyRig()
+    MoveRestoreFlightState()
     local char, hum, root = MoveGetCharacter()
     if hum then
         pcall(function()
-            hum.PlatformStand = false
             if wasSpeed then
                 local savedSpeed = MoveOriginals.Speed[hum]
                 hum.WalkSpeed = savedSpeed ~= nil and savedSpeed or 16
@@ -541,7 +646,6 @@ SKXOnUnload(function()
                     hum.JumpPower = 50
                 end
             end
-            hum:ChangeState(Enum.HumanoidStateType.Running)
             MoveOriginals.Speed[hum] = nil
             MoveOriginals.Jump[hum] = nil
         end)
@@ -550,7 +654,10 @@ SKXOnUnload(function()
         MoveRestoreCollisions()
     end
     if root then
-        MoveStopRoot(root)
+        pcall(function()
+            root.AssemblyLinearVelocity = Vector3.zero
+            root.AssemblyAngularVelocity = Vector3.zero
+        end)
     end
     FlyGuiRefreshHook = nil
 end)
@@ -562,8 +669,10 @@ if env.SKX then
         ApplyAll = function()
             MoveApplySpeed()
             MoveApplyJump()
+            if MoveState.NoClip then
+                MoveForceNoClip()
+            end
         end,
-        ApplyPrefs = MoveApplyPrefs,
         SetSpeed = MoveSetSpeed,
         SetSpeedValue = MoveSetSpeedValue,
         SetJump = MoveSetJump,
@@ -573,6 +682,7 @@ if env.SKX then
         SetNoClip = MoveSetNoClip,
         SetFly = MoveSetFly,
         ToggleFly = MoveToggleFly,
+        SetFlyMultiplier = MoveSetFlyMultiplier,
         SetFlyHook = function(fn)
             FlyGuiRefreshHook = type(fn) == "function" and fn or nil
         end,
@@ -581,7 +691,7 @@ if env.SKX then
 end
 
 ------------------------------------------------------------------------
--- Movement tab UI: Fly GUI launcher + JumpPower / Infinite Jump / No-Clip
+-- Movement tab UI: Fly GUI launcher + Movement (WalkSpeed, JumpPower, InfJump, NoClip)
 ------------------------------------------------------------------------
 local MoveTab = env.SKX and env.SKX.Tabs and env.SKX.Tabs.Movement
 if MoveTab then
@@ -622,6 +732,41 @@ if MoveTab then
         Opened = true,
     })
 
+    local MoveTipPara = MoveSection:Paragraph({
+        Title = L("move_tip_title"),
+        Desc = L("move_tip_desc"),
+    })
+
+    local SpeedToggle = MoveSection:Toggle({
+        Title = L("move_speed_toggle"),
+        Desc = L("move_speed_toggle_desc"),
+        Value = false,
+        Icon = "move",
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            MoveSetSpeed(v == true)
+            log(("walkspeed: %s (%s)"):format(tostring(MoveState.SpeedOn), tostring(MoveState.SpeedValue)))
+        end,
+    })
+
+    local SpeedSlider = MoveSection:Slider({
+        Title = L("move_speed_slider"),
+        Desc = L("move_speed_slider_desc"),
+        Value = { Min = MOVE_SPEED_MIN, Max = MOVE_SPEED_MAX, Default = 60 },
+        Step = 1,
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            MoveState.SpeedValue = tonumber(v) or MoveState.SpeedValue
+            if MoveState.SpeedOn then
+                MoveApplySpeed()
+            end
+        end,
+    })
+
     local JumpToggle = MoveSection:Toggle({
         Title = L("move_jump_toggle"),
         Desc = L("move_jump_toggle_desc"),
@@ -639,7 +784,7 @@ if MoveTab then
     local JumpSlider = MoveSection:Slider({
         Title = L("move_jump_slider"),
         Desc = L("move_jump_slider_desc"),
-        Value = { Min = 50, Max = 500, Default = 100 },
+        Value = { Min = MOVE_JUMP_MIN, Max = MOVE_JUMP_MAX, Default = 100 },
         Step = 5,
         Callback = function(v)
             if not alive() then
@@ -687,6 +832,12 @@ if MoveTab then
         FlyOpenBtn:SetTitle(L("move_flygui_open"))
         FlyOpenBtn:SetDesc(L("move_flygui_open_desc"))
         setSectionTitleSafe(MoveSection, L("move_section_title"))
+        MoveTipPara:SetTitle(L("move_tip_title"))
+        MoveTipPara:SetDesc(L("move_tip_desc"))
+        SpeedToggle:SetTitle(L("move_speed_toggle"))
+        SpeedToggle:SetDesc(L("move_speed_toggle_desc"))
+        SpeedSlider:SetTitle(L("move_speed_slider"))
+        SpeedSlider:SetDesc(L("move_speed_slider_desc"))
         JumpToggle:SetTitle(L("move_jump_toggle"))
         JumpToggle:SetDesc(L("move_jump_toggle_desc"))
         JumpSlider:SetTitle(L("move_jump_slider"))
