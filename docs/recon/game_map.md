@@ -124,6 +124,14 @@ Quests = {
 - **Первый тест (ревизия 1)**: `workspace.Enemies` на Marine Starter — 7 `Trainee` (hp=100); `workspace.NPCs` — 6 стартовых NPC (`Marine Leader`, `Marines Boat Dealer` ×2, `Blox Fruit Dealer`, `Pirate Recruiter`, `Sword Dealer`); `HUDRoot` пуст; `PlayerGui.Main.Quest` отсутствует. Фарм ошибочно выбрал `BanditQuest1` и начал твин через всю карту (~4000 студов) к спавну бандитов — исправлено в ревизии 2.
 - **Дамп `SKX_diag_farm.txt`**: игрок/`Data.Stats`/персонаж/оружие, выбранный квест/счётчики/статус, `workspace.Enemies` (до 10), все `EnemySpawns` (до 260) + уникальные имена, `workspace.NPCs` и `_WorldOrigin.Locations`, `PlayerGui.HUDRoot`, quest-подобные объекты `PlayerGui`, последние 14 вызовов `CommF_`/`Redeem`, последние 8 событий `QuestUpdate`.
 
+## Фрукты (этап 5, `src/46_fruits.lua`) — `[UNVERIFIED]` в Xeno
+
+- **Сток/покупка**: `CommF_ GetFruits` (список `{Name, Price, OnSale}`), `PurchaseRawFruit <name>` — из референса `universal-kaitun-lite`, в игре не подтверждено.
+- **Склад**: `getInventoryFruits` (список фруктов на складе), `LoadFruit <name>`, `StoreFruit <Base-Base> <tool?>` — аргументы и формат ответа `[UNVERIFIED]` (в референсе второй аргумент — догадка).
+- **Поедание**: фруктовый инструмент (`ToolTip == "Blox Fruit"`?) с `EatRemote` (`InvokeServer`/`FireServer`) — `[UNVERIFIED]`; текущий съеденный фрукт — `player.Data.DevilFruit.Value` (существует по дампу этапа 1, формат значения не проверен).
+- **Данные**: 42 имени + цены Beli из `universal-kaitun-lite/data/fruits.json` (Update 31, `FRUIT_NAMES`/`FRUIT_PRICES`); сопоставление внутренних имён `X-X`/`X Fruit` с отображаемыми (`Fruits.Matches`).
+- **Дамп `SKX_diag_fruits.txt`**: Beli, `DevilFruit`, настройки/цели, инструменты-фрукты в руках (имя, `ToolTip`, `WeaponType`, дети), фрукты на земле в `workspace` (имя, родитель, позиция), сырые ответы `GetFruits`/`getInventoryFruits`, последние действия.
+
 ## Движение и утилиты
 
 - **Tween (Q)**: `RunService.PostSimulation` + `Humanoid.PlatformStand = true` + запись `RootPart.CFrame`

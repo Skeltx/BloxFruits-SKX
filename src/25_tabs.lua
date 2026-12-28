@@ -46,7 +46,6 @@ local FeatureTabs = {
     {
         key = "fruits",
         icon = "apple",
-        descKey = "tab_fruits_soon",
     },
     {
         key = "esp",
