@@ -4,12 +4,12 @@
 -- ==================== 00_boot.lua ====================
 --[[
     SKX Hub — Blox Fruits
-    v0.6 (dev) — stage 5: Fruits (Fruit Sniper, auto eat / store)
+    v0.7 (dev) — stage 6: ESP, Teleports, Movement extras, Settings extras
     Fragment 00_boot: services, lifecycle, logger, utils, scheduler, dump helpers.
 ]]
 
-local SKX_VERSION = "v0.6"
-local SKX_STAGE = 5
+local SKX_VERSION = "v0.7"
+local SKX_STAGE = 6
 local SKX_DUMP_PREFIX = "SKX_diag_"
 local SKX_PLACES = {
     [2753915549] = 1,
@@ -728,6 +728,86 @@ local SKX_STRINGS = {
         fr_log_stored = "Убран на склад %s",
         fr_log_no_eat = "Нет EatRemote у %s (дети: %s)",
         fr_log_not_found = "Не нашёл фрукт в руках после LoadFruit: %s",
+        combat_fast_toggle = "Fast Attack (быстрые удары)",
+        combat_fast_desc = "Ускоряет авто-атаку и удары в Auto Farm (авто-атака ~0.1 с вместо 0.4 с, удар в фарме каждые 0.05 с).",
+        combat_bring_toggle = "Bring Mobs (стягивать мобов)",
+        combat_bring_desc = "Во время фарма подтягивает мобов того же типа (в радиусе 250 студов) к цели, чтобы бить нескольких сразу.",
+        combat_weapon_dropdown = "Какое оружие использовать",
+        combat_weapon_dropdown_desc = "Auto — по приоритету Sword → Melee → Blox Fruit → Gun; или конкретный тип (если такого оружия нет — фолбэк на Auto).",
+        combat_weapon_auto = "Авто (по приоритету)",
+        combat_weapon_melee = "Melee (кулаки)",
+        combat_weapon_sword = "Sword (меч)",
+        combat_weapon_fruit = "Blox Fruit (фрукт)",
+        combat_weapon_gun = "Gun (пистолет)",
+        esp_section_title = "ESP — метки на экране",
+        esp_tip_title = "Как работает",
+        esp_tip_desc = "Рисует текстовые метки (имя и дистанция) через Drawing над мобами, игроками и фруктами на земле.",
+        esp_mobs_toggle = "Мобы (workspace.Enemies)",
+        esp_mobs_desc = "Метки над живыми мобами рядом с игроком.",
+        esp_players_toggle = "Игроки",
+        esp_players_desc = "Метки над другими игроками (имя и HP).",
+        esp_fruits_toggle = "Фрукты на земле",
+        esp_fruits_desc = "Метки над лежащими фруктами (инструменты с ToolTip «Blox Fruit» в workspace).",
+        esp_dist_slider = "Макс. дистанция (студы)",
+        esp_dist_desc = "Объекты дальше этого расстояния не показываются.",
+        esp_status_title = "Статус ESP",
+        esp_status_tpl = "Активно: %s | Дистанция: %d | На экране: %d | Drawing: %s",
+        esp_off = "выкл",
+        esp_no_drawing = "нет Drawing",
+        tp_section_title = "Телепорты",
+        tp_tip_title = "Как работает",
+        tp_tip_desc = "Мгновенный телепорт (CFrame) или плавный перелёт (Tween + BodyVelocity, чтобы не падать) к локациям из _WorldOrigin.Locations, NPC, спавнам мобов и квест-гиверу. NPC и локации подгружаются по мере стриминга — обновляй списки кнопкой.",
+        tp_status_title = "Статус телепорта",
+        tp_status_tpl = "Позиция: %s | Локаций: %d | NPC: %d | Спавнов: %d | Tween: %s | Цель: %s",
+        tp_none = "—",
+        tp_refresh_btn = "Обновить списки",
+        tp_refresh_btn_desc = "Пересканировать локации, NPC и спавны мобов (после смены острова/моря).",
+        tp_tween_toggle = "Плавный перелёт (Tween)",
+        tp_tween_toggle_desc = "Выкл — мгновенный CFrame-телепорт. Вкл — перелёт со скоростью из слайдера и удержанием на месте (BodyVelocity).",
+        tp_speed_slider = "Скорость перелёта (студы/с)",
+        tp_speed_slider_desc = "Используется только при включённом Tween.",
+        tp_loc_dropdown = "Локация",
+        tp_loc_dropdown_desc = "Список локаций из _WorldOrigin.Locations (дубликаты с #2, #3).",
+        tp_loc_btn = "Телепорт к локации",
+        tp_loc_btn_desc = "Переместиться к выбранной локации.",
+        tp_npc_dropdown = "NPC",
+        tp_npc_dropdown_desc = "NPC из workspace.NPCs (видны только прогруженные рядом).",
+        tp_npc_btn = "Телепорт к NPC",
+        tp_npc_btn_desc = "Переместиться к выбранному NPC.",
+        tp_spawn_dropdown = "Спавн моба",
+        tp_spawn_dropdown_desc = "Уникальные имена из _WorldOrigin.EnemySpawns, по уровню.",
+        tp_spawn_btn = "Телепорт к спавну",
+        tp_spawn_btn_desc = "Переместиться к средней точке спавнов выбранного моба.",
+        tp_giver_btn = "К квест-гиверу",
+        tp_giver_btn_desc = "Телепорт к NPC, который выдаёт текущий квест по уровню (Marine Leader / Pirate Recruiter и т.п.).",
+        tp_giver_not_found = "Квест-гивер не найден (NPC ещё не прогрузился?)",
+        tp_need_select = "Сначала выбери точку в списке.",
+        tp_need_char = "Персонаж не найден.",
+        util_perf_section_title = "Производительность",
+        util_fps_toggle = "FPS Boost",
+        util_fps_toggle_desc = "Ставит QualityLevel.Level01, выключает GlobalShadows и поднимает лимит FPS (setfpscap, значение из слайдера). При выключении возвращает качество и тени.",
+        util_fpscap_slider = "Лимит FPS (setfpscap)",
+        util_fpscap_slider_desc = "30–360. Применяется при включённом FPS Boost; при выключении возвращается 60.",
+        util_fps_status_title = "Статус FPS",
+        util_fps_status_tpl = "FPS Boost: %s | Качество: %s | Тени: %s | setfpscap: %s",
+        util_menu_section_title = "Меню и сессия",
+        util_menu_key_title = "Клавиша меню",
+        util_menu_key_desc = "Нажми на поле и выбери клавишу открытия/закрытия окна SKX Hub (сейчас: %s).",
+        util_rejoin_btn = "Перезайти на сервер (Rejoin)",
+        util_rejoin_btn_desc = "Переподключение к текущему месту через TeleportService:Teleport.",
+        util_rejoin_notify_title = "Rejoin",
+        util_rejoin_started = "Переподключение к серверу…",
+        util_unload_btn = "Выгрузить SKX Hub",
+        util_unload_btn_desc = "Выключает все функции, отключает циклы, закрывает окно и удаляет хаб до следующего запуска.",
+        util_error_tpl = "Ошибка: %s",
+        util_on = "вкл",
+        util_off = "выкл",
+        util_none = "—",
+        util_unavailable = "нет функции",
+        move_antiafk_toggle = "Anti-AFK",
+        move_antiafk_desc = "Не даёт Roblox кикнуть за AFK: при событии Idled имитирует ввод (VirtualUser).",
+        move_antifall_toggle = "Anti-Fall",
+        move_antifall_desc = "Если персонаж падает вниз больше 90 студов или скорость падения ниже -320 — возвращает на последнюю безопасную позицию.",
     },
     en = {
         window_title = "SKX Hub",
@@ -977,6 +1057,86 @@ local SKX_STRINGS = {
         fr_log_stored = "Stored %s",
         fr_log_no_eat = "No EatRemote on %s (children: %s)",
         fr_log_not_found = "Fruit not found in hands after LoadFruit: %s",
+        combat_fast_toggle = "Fast Attack",
+        combat_fast_desc = "Speeds up auto attack and Auto Farm hits (auto attack ~0.1 s instead of 0.4 s, farm hit every 0.05 s).",
+        combat_bring_toggle = "Bring Mobs",
+        combat_bring_desc = "While farming, pulls same-type mobs (within 250 studs) to the target so several can be hit at once.",
+        combat_weapon_dropdown = "Weapon to use",
+        combat_weapon_dropdown_desc = "Auto — by priority Sword -> Melee -> Blox Fruit -> Gun; or a specific kind (falls back to Auto if not owned).",
+        combat_weapon_auto = "Auto (by priority)",
+        combat_weapon_melee = "Melee",
+        combat_weapon_sword = "Sword",
+        combat_weapon_fruit = "Blox Fruit",
+        combat_weapon_gun = "Gun",
+        esp_section_title = "ESP — screen labels",
+        esp_tip_title = "How it works",
+        esp_tip_desc = "Draws text labels (name and distance) via Drawing over mobs, players and fruits on the ground.",
+        esp_mobs_toggle = "Mobs (workspace.Enemies)",
+        esp_mobs_desc = "Labels over living mobs near the player.",
+        esp_players_toggle = "Players",
+        esp_players_desc = "Labels over other players (name and HP).",
+        esp_fruits_toggle = "Fruits on the ground",
+        esp_fruits_desc = "Labels over dropped fruits (Tools with ToolTip 'Blox Fruit' in workspace).",
+        esp_dist_slider = "Max distance (studs)",
+        esp_dist_desc = "Objects farther than this are not shown.",
+        esp_status_title = "ESP status",
+        esp_status_tpl = "Active: %s | Distance: %d | On screen: %d | Drawing: %s",
+        esp_off = "off",
+        esp_no_drawing = "no Drawing",
+        tp_section_title = "Teleports",
+        tp_tip_title = "How it works",
+        tp_tip_desc = "Instant teleport (CFrame) or smooth travel (Tween + BodyVelocity so you do not fall) to _WorldOrigin.Locations, NPCs, mob spawns and the quest giver. NPCs and locations stream in — refresh the lists with the button.",
+        tp_status_title = "Teleport status",
+        tp_status_tpl = "Position: %s | Locations: %d | NPCs: %d | Spawns: %d | Tween: %s | Target: %s",
+        tp_none = "—",
+        tp_refresh_btn = "Refresh lists",
+        tp_refresh_btn_desc = "Rescan locations, NPCs and mob spawns (after changing island/sea).",
+        tp_tween_toggle = "Smooth travel (Tween)",
+        tp_tween_toggle_desc = "Off — instant CFrame teleport. On — travel at slider speed while held in place (BodyVelocity).",
+        tp_speed_slider = "Travel speed (studs/s)",
+        tp_speed_slider_desc = "Used only when Tween is enabled.",
+        tp_loc_dropdown = "Location",
+        tp_loc_dropdown_desc = "Locations from _WorldOrigin.Locations (duplicates get #2, #3).",
+        tp_loc_btn = "Teleport to location",
+        tp_loc_btn_desc = "Move to the selected location.",
+        tp_npc_dropdown = "NPC",
+        tp_npc_dropdown_desc = "NPCs from workspace.NPCs (only those streamed nearby are listed).",
+        tp_npc_btn = "Teleport to NPC",
+        tp_npc_btn_desc = "Move to the selected NPC.",
+        tp_spawn_dropdown = "Mob spawn",
+        tp_spawn_dropdown_desc = "Unique names from _WorldOrigin.EnemySpawns, sorted by level.",
+        tp_spawn_btn = "Teleport to spawn",
+        tp_spawn_btn_desc = "Move to the average point of the selected mob spawns.",
+        tp_giver_btn = "To quest giver",
+        tp_giver_btn_desc = "Teleport to the NPC that gives the current level quest (Marine Leader / Pirate Recruiter etc.).",
+        tp_giver_not_found = "Quest giver not found (NPC not streamed yet?)",
+        tp_need_select = "Select a point in the list first.",
+        tp_need_char = "Character not found.",
+        util_perf_section_title = "Performance",
+        util_fps_toggle = "FPS Boost",
+        util_fps_toggle_desc = "Sets QualityLevel.Level01, disables GlobalShadows and raises the FPS cap (setfpscap, value from the slider). Restores quality and shadows when turned off.",
+        util_fpscap_slider = "FPS cap (setfpscap)",
+        util_fpscap_slider_desc = "30–360. Applied while FPS Boost is on; 60 is restored when turned off.",
+        util_fps_status_title = "FPS status",
+        util_fps_status_tpl = "FPS Boost: %s | Quality: %s | Shadows: %s | setfpscap: %s",
+        util_menu_section_title = "Menu & session",
+        util_menu_key_title = "Menu key",
+        util_menu_key_desc = "Click the box and pick the SKX Hub window toggle key (now: %s).",
+        util_rejoin_btn = "Rejoin server",
+        util_rejoin_btn_desc = "Reconnect to the current place via TeleportService:Teleport.",
+        util_rejoin_notify_title = "Rejoin",
+        util_rejoin_started = "Reconnecting to the server…",
+        util_unload_btn = "Unload SKX Hub",
+        util_unload_btn_desc = "Turns off all features, disconnects loops, closes the window and removes the hub until the next launch.",
+        util_error_tpl = "Error: %s",
+        util_on = "on",
+        util_off = "off",
+        util_none = "—",
+        util_unavailable = "no function",
+        move_antiafk_toggle = "Anti-AFK",
+        move_antiafk_desc = "Prevents AFK kicks: on Idled mimics input (VirtualUser).",
+        move_antifall_toggle = "Anti-Fall",
+        move_antifall_desc = "If the character drops more than 90 studs or falls faster than -320 — returns it to the last safe position.",
     },
 }
 
@@ -1325,7 +1485,7 @@ local themeValues, themeEntries = buildThemeValues()
 themeValuesLang = SKXGetLanguage()
 
 ------------------------------------------------------------------------
--- Placeholder tabs for upcoming stages
+-- Feature tabs (filled in by later fragments: Farm 42/44/45, Fruits 46, ESP 48, Teleports 49, Movement 40)
 ------------------------------------------------------------------------
 local FeatureTabs = {
     {
@@ -1339,12 +1499,10 @@ local FeatureTabs = {
     {
         key = "esp",
         icon = "eye",
-        descKey = "tab_esp_soon",
     },
     {
         key = "teleports",
         icon = "map-pin",
-        descKey = "tab_teleports_soon",
     },
     {
         key = "movement",
@@ -2814,6 +2972,8 @@ local MoveState = {
     FlyDownHeld = false,
     FlyGuiOpen = false,
     FlyGuiMinimized = false,
+    AntiAfk = false,
+    AntiFall = false,
 }
 
 local MOVE_SPEED_MIN = 16
@@ -2834,6 +2994,8 @@ local MoveFlyRig = nil
 local MoveStepConn = nil
 local MoveBindConn = nil
 local MoveJumpConn = nil
+local MoveIdleConn = nil
+local MoveLastSafeCFrame = nil
 local FlyGuiRefreshHook = nil
 
 local function MoveGetCharacter()
@@ -3320,6 +3482,74 @@ local function MoveSetFlyMultiplier(value)
 end
 
 ------------------------------------------------------------------------
+-- Anti-AFK + Anti-Fall
+------------------------------------------------------------------------
+do
+    local ok, conn = pcall(function()
+        return LP.Idled:Connect(function()
+            if not alive() or not MoveState.AntiAfk then
+                return
+            end
+            pcall(function()
+                VirtualUser:CaptureController()
+                VirtualUser:ClickButton2(Vector2.new())
+            end)
+        end)
+    end)
+    if ok then
+        MoveIdleConn = conn
+    else
+        log("anti-afk connect failed: " .. tostring(conn))
+    end
+end
+
+local function MoveAntiFallCheck()
+    if not MoveState.AntiFall then
+        MoveLastSafeCFrame = nil
+        return
+    end
+    if MoveState.Fly then
+        return
+    end
+    local char, hum, root = MoveGetCharacter()
+    if not char or not hum or not root or hum.Health <= 0 then
+        return
+    end
+    local okPhys, pos, vel = pcall(function()
+        return root.Position, root.AssemblyLinearVelocity
+    end)
+    if not okPhys or not pos or not vel then
+        return
+    end
+    local okFloor, floorMat = pcall(function()
+        return hum.FloorMaterial
+    end)
+    local okState, state = pcall(function()
+        return hum:GetState()
+    end)
+    local onGround = okFloor and floorMat ~= nil
+        and floorMat ~= Enum.Material.Air and floorMat ~= Enum.Material.Water
+    local swimming = okState and state == Enum.HumanoidStateType.Swimming
+    if (onGround and pos.Y > -100) or swimming then
+        MoveLastSafeCFrame = root.CFrame
+        return
+    end
+    if MoveLastSafeCFrame then
+        local lastPos = MoveLastSafeCFrame.Position
+        local dy = lastPos.Y - pos.Y
+        if dy > 90 or vel.Y < -320 then
+            local target = MoveLastSafeCFrame + Vector3.new(0, 3, 0)
+            pcall(function()
+                root.CFrame = target
+                root.AssemblyLinearVelocity = Vector3.zero
+                root.AssemblyAngularVelocity = Vector3.zero
+            end)
+            log("movement: anti-fall returned to last safe position")
+        end
+    end
+end
+
+------------------------------------------------------------------------
 -- Infinite jump
 ------------------------------------------------------------------------
 do
@@ -3361,6 +3591,7 @@ do
             if MoveState.NoClip then
                 MoveForceNoClip()
             end
+            MoveAntiFallCheck()
         end)
     end)
     if okBind then
@@ -3379,6 +3610,7 @@ do
             if MoveState.NoClip then
                 MoveForceNoClip()
             end
+            MoveAntiFallCheck()
             if MoveState.Fly then
                 MoveFlyStep(dt)
             end
@@ -3401,6 +3633,15 @@ SKXOnUnload(function()
     MoveState.Fly = false
     MoveState.FlyUpHeld = false
     MoveState.FlyDownHeld = false
+    MoveState.AntiAfk = false
+    MoveState.AntiFall = false
+    MoveLastSafeCFrame = nil
+    if MoveIdleConn then
+        pcall(function()
+            MoveIdleConn:Disconnect()
+        end)
+        MoveIdleConn = nil
+    end
     if MoveJumpConn then
         pcall(function()
             MoveJumpConn:Disconnect()
@@ -3473,6 +3714,15 @@ if env.SKX then
         SetFly = MoveSetFly,
         ToggleFly = MoveToggleFly,
         SetFlyMultiplier = MoveSetFlyMultiplier,
+        SetAntiAfk = function(on)
+            MoveState.AntiAfk = on == true
+        end,
+        SetAntiFall = function(on)
+            MoveState.AntiFall = on == true
+            if not MoveState.AntiFall then
+                MoveLastSafeCFrame = nil
+            end
+        end,
         SetFlyHook = function(fn)
             FlyGuiRefreshHook = type(fn) == "function" and fn or nil
         end,
@@ -3615,6 +3865,37 @@ if MoveTab then
         end,
     })
 
+    local AntiAfkToggle = MoveSection:Toggle({
+        Title = L("move_antiafk_toggle"),
+        Desc = L("move_antiafk_desc"),
+        Value = false,
+        Icon = "shield",
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            MoveState.AntiAfk = v == true
+            log("anti-afk: " .. tostring(MoveState.AntiAfk))
+        end,
+    })
+
+    local AntiFallToggle = MoveSection:Toggle({
+        Title = L("move_antifall_toggle"),
+        Desc = L("move_antifall_desc"),
+        Value = false,
+        Icon = "arrow-down",
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            MoveState.AntiFall = v == true
+            if not MoveState.AntiFall then
+                MoveLastSafeCFrame = nil
+            end
+            log("anti-fall: " .. tostring(MoveState.AntiFall))
+        end,
+    })
+
     SKXBindText(function()
         setSectionTitleSafe(FlySection, L("move_flygui_title"))
         FlyPara:SetTitle(L("move_flygui_title"))
@@ -3636,6 +3917,10 @@ if MoveTab then
         InfJumpToggle:SetDesc(L("move_infjump_desc"))
         NoClipToggle:SetTitle(L("move_noclip_toggle"))
         NoClipToggle:SetDesc(L("move_noclip_desc"))
+        AntiAfkToggle:SetTitle(L("move_antiafk_toggle"))
+        AntiAfkToggle:SetDesc(L("move_antiafk_desc"))
+        AntiFallToggle:SetTitle(L("move_antifall_toggle"))
+        AntiFallToggle:SetDesc(L("move_antifall_desc"))
     end)
 end
 
@@ -4996,6 +5281,10 @@ function SkxFarm.KillMob(entry, info)
             root.CFrame = CFrame.new(hoverPos) * CFrame.Angles(-math.pi / 2, 0, 0)
         end)
         SkxFarm.Float(root)
+        local combatState = combat.State
+        if combatState and combatState.BringMobs and type(combat.BringMobsTo) == "function" then
+            pcall(combat.BringMobsTo, info)
+        end
         local tool = (type(combat.PickTool) == "function") and combat.PickTool() or nil
         if not tool then
             SkxFarm.SetStatus("farm_st_no_tool")
@@ -5012,7 +5301,7 @@ function SkxFarm.KillMob(entry, info)
                 log("farm: attack failed: " .. tostring(atkRes))
             end
             SkxFarm.SetStatus("farm_st_killing", mob.Name)
-            task.wait(0.15)
+            task.wait(combatState and combatState.FastAttack and 0.05 or 0.15)
         end
         guard = guard + 1
         if guard > 4000 then
@@ -6100,6 +6389,7 @@ if env.SKX then
         TeamTick = SkxFarm.TeamTick,
         CodesStep = SkxFarm.CodesStep,
         ClickChooseTeam = SkxFarm.ClickChooseTeam,
+        FindQuestGiver = SkxFarm.FindQuestGiver,
         StatusText = SkxFarm.StatusText,
         TaskProgressText = SkxFarm.TaskProgressText,
         BuildDump = SkxFarm.BuildDump,
@@ -6122,6 +6412,9 @@ local CombatState = {
     AutoAttack = false,
     Range = 25,
     Attacks = 0,
+    FastAttack = false,
+    BringMobs = false,
+    WeaponMode = "Auto",
 }
 
 local function CombatGetCharacter()
@@ -6215,11 +6508,26 @@ local function CombatPickTool()
         return nil
     end
     local equipped = char:FindFirstChildOfClass("Tool")
+    local mode = tostring(CombatState.WeaponMode or "Auto")
+    local backpack = LP and LP:FindFirstChild("Backpack")
+    if mode ~= "Auto" then
+        local want = mode:lower()
+        if equipped and tostring(CombatToolKind(equipped)):lower() == want then
+            return equipped
+        end
+        if backpack then
+            for _, tool in ipairs(backpack:GetChildren()) do
+                if tool:IsA("Tool") and tostring(CombatToolKind(tool)):lower() == want then
+                    return tool
+                end
+            end
+        end
+        -- Requested weapon kind is not owned: fall back to the normal priority below.
+    end
     if equipped then
         return equipped
     end
     local best, bestScore = nil, -1
-    local backpack = LP and LP:FindFirstChild("Backpack")
     if backpack then
         for _, tool in ipairs(backpack:GetChildren()) do
             if tool:IsA("Tool") then
@@ -6295,12 +6603,78 @@ local function CombatAttackNearest(range)
     return true, enemy.Name, toolName, enemy.Distance or 0
 end
 
+function CombatBringMobs(info)
+    if not info or not info.Model or not info.Root then
+        return 0
+    end
+    local okPos, targetPos = pcall(function()
+        return info.Root.Position
+    end)
+    if not okPos or typeof(targetPos) ~= "Vector3" then
+        return 0
+    end
+    local enemies = workspace:FindFirstChild("Enemies")
+    if not enemies then
+        return 0
+    end
+    local sim = SKXGlobal("sethiddenproperty")
+    if type(sim) == "function" then
+        pcall(sim, LP, "SimulationRadius", math.huge)
+    end
+    local moved = 0
+    local okKids, kids = pcall(function()
+        return enemies:GetChildren()
+    end)
+    if not okKids or not kids then
+        return 0
+    end
+    for _, m in ipairs(kids) do
+        if m ~= info.Model and m.Name == info.Model.Name then
+            local mr, mh = nil, nil
+            pcall(function()
+                mr = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart
+                mh = m:FindFirstChildOfClass("Humanoid")
+            end)
+            if mr and mh and mh.Health > 0 then
+                local near = false
+                pcall(function()
+                    near = (mr.Position - targetPos).Magnitude <= 250
+                end)
+                if near then
+                    local okMove = pcall(function()
+                        mr.CFrame = CFrame.new(targetPos + Vector3.new(0, 3, 0))
+                        mr.AssemblyLinearVelocity = Vector3.zero
+                        mr.CanCollide = false
+                    end)
+                    if okMove then
+                        moved = moved + 1
+                    end
+                end
+            end
+        end
+    end
+    return moved
+end
+
 SKXEvery(0.4, function()
-    if not alive() or not CombatState.AutoAttack then
+    if not alive() or not CombatState.AutoAttack or CombatState.FastAttack then
         return
     end
     CombatAttackNearest(CombatState.Range)
 end, { Name = "combat_auto_attack" })
+
+SKXEvery(0.1, function()
+    if not alive() or not CombatState.AutoAttack or not CombatState.FastAttack then
+        return
+    end
+    CombatAttackNearest(CombatState.Range)
+end, { Name = "combat_fast_attack" })
+
+SKXOnUnload(function()
+    CombatState.AutoAttack = false
+    CombatState.FastAttack = false
+    CombatState.BringMobs = false
+end)
 
 if env.SKX then
     env.SKX.Combat = {
@@ -6312,8 +6686,19 @@ if env.SKX then
         ToolKind = CombatToolKind,
         AttackTool = CombatAttackTool,
         AttackNearest = CombatAttackNearest,
+        BringMobs = CombatBringMobs,
+        BringMobsTo = CombatBringMobs,
         SetAutoAttack = function(on)
             CombatState.AutoAttack = on == true
+        end,
+        SetFastAttack = function(on)
+            CombatState.FastAttack = on == true
+        end,
+        SetBringMobs = function(on)
+            CombatState.BringMobs = on == true
+        end,
+        SetWeaponMode = function(mode)
+            CombatState.WeaponMode = tostring(mode or "Auto")
         end,
     }
 end
@@ -6366,6 +6751,57 @@ if FarmTab then
             if CombatRefreshStatus then
                 CombatRefreshStatus()
             end
+        end,
+    })
+
+    local CombatFastToggle = CombatSection:Toggle({
+        Title = L("combat_fast_toggle"),
+        Desc = L("combat_fast_desc"),
+        Value = false,
+        Icon = "zap",
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            CombatState.FastAttack = v == true
+            log("fast attack: " .. tostring(CombatState.FastAttack))
+        end,
+    })
+
+    local CombatBringToggle = CombatSection:Toggle({
+        Title = L("combat_bring_toggle"),
+        Desc = L("combat_bring_desc"),
+        Value = false,
+        Icon = "users",
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            CombatState.BringMobs = v == true
+            log("bring mobs: " .. tostring(CombatState.BringMobs))
+        end,
+    })
+
+    local CombatWeaponDropdown = CombatSection:Dropdown({
+        Title = L("combat_weapon_dropdown"),
+        Desc = L("combat_weapon_dropdown_desc"),
+        Icon = "swords",
+        Values = {
+            { Title = L("combat_weapon_auto"), Value = "Auto" },
+            { Title = L("combat_weapon_melee"), Value = "Melee" },
+            { Title = L("combat_weapon_sword"), Value = "Sword" },
+            { Title = L("combat_weapon_fruit"), Value = "Blox Fruit" },
+            { Title = L("combat_weapon_gun"), Value = "Gun" },
+        },
+        Value = { Title = L("combat_weapon_auto"), Value = "Auto" },
+        MenuWidth = 200,
+        Callback = function(selected)
+            if not alive() then
+                return
+            end
+            local v = type(selected) == "table" and selected.Value or selected
+            CombatState.WeaponMode = tostring(v or "Auto")
+            log("weapon mode -> " .. CombatState.WeaponMode)
         end,
     })
 
@@ -6451,6 +6887,12 @@ if FarmTab then
         CombatAutoToggle:SetDesc(L("combat_auto_desc"))
         CombatRangeSlider:SetTitle(L("combat_range_slider"))
         CombatRangeSlider:SetDesc(L("combat_range_slider_desc"))
+        CombatFastToggle:SetTitle(L("combat_fast_toggle"))
+        CombatFastToggle:SetDesc(L("combat_fast_desc"))
+        CombatBringToggle:SetTitle(L("combat_bring_toggle"))
+        CombatBringToggle:SetDesc(L("combat_bring_desc"))
+        CombatWeaponDropdown:SetTitle(L("combat_weapon_dropdown"))
+        CombatWeaponDropdown:SetDesc(L("combat_weapon_dropdown_desc"))
         CombatAttackBtn:SetTitle(L("combat_attack_btn"))
         CombatAttackBtn:SetDesc(L("combat_attack_btn_desc"))
         if CombatRefreshStatus then
@@ -7416,5 +7858,1764 @@ if FruitsTab then
         setEl(ui.StoreConnectedPara, "fr_log_title", nil)
         Fruits.RefreshPanels()
     end)
+end
+
+-- ==================== 48_esp.lua ====================
+--[[
+    Fragment 48_esp: ESP tab — mobs (workspace.Enemies), players, fruits on the ground.
+
+    Rendering uses the executor `Drawing` library ([VERIFIED: 2026-12-28, Xeno] that
+    Drawing is available in Xeno v1.4.0) + Camera:WorldToViewportPoint.
+    Game object paths: workspace.Enemies ([VERIFIED] on Marine Starter, 7 Trainees),
+    workspace fruit tools (ToolTip "Blox Fruit") — [UNVERIFIED] until the fruits dump.
+]]
+
+if true then (function()
+local EspState = {
+    Mobs = false,
+    Players = false,
+    Fruits = false,
+    MaxDist = 2500,
+    Count = 0,
+}
+
+local EspTracked = {}
+local EspRenderConn = nil
+local EspBuildAt = 0
+local EspUI = {}
+local Esp = {}
+
+local ESP_COLORS = {
+    mob = Color3.fromRGB(255, 80, 80),
+    player = Color3.fromRGB(80, 200, 255),
+    fruit = Color3.fromRGB(255, 215, 0),
+}
+
+local function EspUsableDrawing(d)
+    if d == nil then
+        return nil
+    end
+    local ok, fn = pcall(function()
+        return d.new
+    end)
+    if ok and type(fn) == "function" then
+        return d
+    end
+    return nil
+end
+
+local function EspGetDrawing()
+    local ok, d = pcall(function()
+        return Drawing
+    end)
+    if ok then
+        local usable = EspUsableDrawing(d)
+        if usable then
+            return usable
+        end
+    end
+    local g = SKXGlobal("Drawing")
+    local usableG = EspUsableDrawing(g)
+    if usableG then
+        return usableG
+    end
+    ok, d = pcall(function()
+        return env.Drawing
+    end)
+    if ok then
+        return EspUsableDrawing(d)
+    end
+    return nil
+end
+
+function Esp.DrawingAvailable()
+    return EspGetDrawing() ~= nil
+end
+
+local function EspNewText(color)
+    local D = EspGetDrawing()
+    if not D then
+        return nil
+    end
+    local ok, obj = pcall(function()
+        return D.new("Text")
+    end)
+    if not ok or not obj then
+        return nil
+    end
+    -- Set each property separately: if one is unsupported by the executor,
+    -- the label must still be created.
+    pcall(function()
+        obj.Text = ""
+    end)
+    pcall(function()
+        obj.Color = color
+    end)
+    pcall(function()
+        obj.Size = 14
+    end)
+    pcall(function()
+        obj.Center = true
+    end)
+    pcall(function()
+        obj.Outline = true
+    end)
+    pcall(function()
+        obj.OutlineColor = Color3.fromRGB(0, 0, 0)
+    end)
+    pcall(function()
+        obj.Visible = false
+    end)
+    return obj
+end
+
+local function EspRemoveDrawing(rec)
+    if not rec or not rec.Drawing then
+        return
+    end
+    pcall(function()
+        rec.Drawing.Visible = false
+    end)
+    local ok = pcall(function()
+        rec.Drawing:Remove()
+    end)
+    if not ok then
+        pcall(function()
+            rec.Drawing:Destroy()
+        end)
+    end
+    rec.Drawing = nil
+end
+
+function Esp.DestroyAll()
+    for inst, rec in pairs(EspTracked) do
+        EspRemoveDrawing(rec)
+        EspTracked[inst] = nil
+    end
+    EspState.Count = 0
+end
+
+local function EspRootOf(inst, kind)
+    if not inst or not inst.Parent then
+        return nil
+    end
+    local ok, pos = pcall(function()
+        if kind == "fruit" then
+            local handle = inst:FindFirstChild("Handle") or inst.PrimaryPart
+            if handle then
+                return handle.Position
+            end
+            return nil
+        end
+        local root = inst:FindFirstChild("HumanoidRootPart") or inst.PrimaryPart
+        return root and root.Position
+    end)
+    if ok and pos then
+        return pos
+    end
+    return nil
+end
+
+function Esp.Collect()
+    local out = {}
+    local cam = workspace.CurrentCamera
+    if not cam then
+        return out
+    end
+    local camPos = cam.CFrame.Position
+    local maxDist = tonumber(EspState.MaxDist) or 2500
+
+    local function add(kind, inst, label, extra)
+        if not inst then
+            return
+        end
+        local pos = EspRootOf(inst, kind)
+        if not pos then
+            return
+        end
+        local okd, dist = pcall(function()
+            return (pos - camPos).Magnitude
+        end)
+        dist = okd and dist or 0
+        if dist > maxDist then
+            return
+        end
+        out[#out + 1] = {
+            Kind = kind,
+            Inst = inst,
+            Pos = pos,
+            Label = label .. " (" .. tostring(math.floor(dist)) .. ")",
+            Color = ESP_COLORS[kind],
+            Extra = extra,
+        }
+    end
+
+    if EspState.Mobs then
+        local ok, folder = pcall(function()
+            return workspace:FindFirstChild("Enemies")
+        end)
+        if ok and folder then
+            local kok, kids = pcall(function()
+                return folder:GetChildren()
+            end)
+            if kok and kids then
+                for _, model in ipairs(kids) do
+                    local hok, hum = pcall(function()
+                        return model:FindFirstChildOfClass("Humanoid")
+                    end)
+                    if hok and hum and hum.Health > 0 then
+                        add("mob", model, tostring(model.Name))
+                    end
+                end
+            end
+        end
+    end
+
+    if EspState.Players then
+        local ok, players = pcall(function()
+            return game:GetService("Players"):GetPlayers()
+        end)
+        if ok and players then
+            for _, p in ipairs(players) do
+                if p ~= LP then
+                    local char = p.Character
+                    local hum = char and char:FindFirstChildOfClass("Humanoid")
+                    if char and hum and hum.Health > 0 then
+                        add("player", char, tostring(p.Name) .. " " .. tostring(math.floor(hum.Health)) .. "hp")
+                    end
+                end
+            end
+        end
+    end
+
+    if EspState.Fruits then
+        local fruits = env.SKX and env.SKX.Fruits
+        if fruits and type(fruits.GroundTools) == "function" then
+            local ok, tools = pcall(fruits.GroundTools)
+            if ok and type(tools) == "table" then
+                for _, tool in ipairs(tools) do
+                    add("fruit", tool, tostring(tool.Name))
+                end
+            end
+        end
+    end
+    return out
+end
+
+local function EspStep()
+    if not alive() then
+        return
+    end
+    local anyOn = EspState.Mobs or EspState.Players or EspState.Fruits
+    if not anyOn then
+        if next(EspTracked) ~= nil then
+            Esp.DestroyAll()
+        end
+        return
+    end
+    local now = os.clock()
+    if now - EspBuildAt >= 0.4 then
+        EspBuildAt = now
+        local targets = Esp.Collect()
+        local seen = {}
+        for _, tgt in ipairs(targets) do
+            seen[tgt.Inst] = true
+            local rec = EspTracked[tgt.Inst]
+            if rec and rec.Kind ~= tgt.Kind then
+                EspRemoveDrawing(rec)
+                EspTracked[tgt.Inst] = nil
+                rec = nil
+            end
+            if not rec then
+                local drawing = EspNewText(tgt.Color)
+                if drawing then
+                    rec = { Drawing = drawing, Kind = tgt.Kind, Label = tgt.Label }
+                    EspTracked[tgt.Inst] = rec
+                end
+            end
+            if rec then
+                rec.Label = tgt.Label
+            end
+        end
+        for inst, rec in pairs(EspTracked) do
+            if not seen[inst] then
+                EspRemoveDrawing(rec)
+                EspTracked[inst] = nil
+            end
+        end
+    end
+    local camera = workspace.CurrentCamera
+    if not camera then
+        return
+    end
+    local camPos = camera.CFrame.Position
+    local maxDist = tonumber(EspState.MaxDist) or 2500
+    local count = 0
+    for inst, rec in pairs(EspTracked) do
+        if rec.Drawing then
+            local pos = EspRootOf(inst, rec.Kind)
+            if pos then
+                local okd, dist = pcall(function()
+                    return (pos - camPos).Magnitude
+                end)
+                dist = okd and dist or math.huge
+                if dist <= maxDist then
+                    local pok, sp = pcall(function()
+                        return camera:WorldToViewportPoint(pos)
+                    end)
+                    if pok and sp and sp.Z > 0 then
+                        local dok = pcall(function()
+                            rec.Drawing.Position = Vector2.new(sp.X, sp.Y)
+                            rec.Drawing.Text = rec.Label
+                            rec.Drawing.Visible = true
+                        end)
+                        if dok then
+                            count = count + 1
+                        end
+                    else
+                        pcall(function()
+                            rec.Drawing.Visible = false
+                        end)
+                    end
+                else
+                    pcall(function()
+                        rec.Drawing.Visible = false
+                    end)
+                end
+            else
+                pcall(function()
+                    rec.Drawing.Visible = false
+                end)
+            end
+        end
+    end
+    EspState.Count = count
+end
+
+do
+    local okConn, conn = pcall(function()
+        return RunService.RenderStepped:Connect(EspStep)
+    end)
+    if okConn then
+        EspRenderConn = conn
+    else
+        log("esp: renderstepped connect failed: " .. tostring(conn))
+    end
+end
+
+function Esp.StatusText()
+    local on = {}
+    if EspState.Mobs then
+        on[#on + 1] = L("esp_mobs_toggle")
+    end
+    if EspState.Players then
+        on[#on + 1] = L("esp_players_toggle")
+    end
+    if EspState.Fruits then
+        on[#on + 1] = L("esp_fruits_toggle")
+    end
+    local drawingText = Esp.DrawingAvailable() and "OK" or L("esp_no_drawing")
+    return L("esp_status_tpl", #on > 0 and table.concat(on, ", ") or L("esp_off"), tonumber(EspState.MaxDist) or 0, EspState.Count or 0, drawingText)
+end
+
+function Esp.RefreshPanels()
+    if EspUI and EspUI.StatusPara then
+        pcall(function()
+            EspUI.StatusPara:SetTitle(L("esp_status_title"))
+            EspUI.StatusPara:SetDesc(Esp.StatusText())
+        end)
+    end
+end
+
+SKXEvery(0.5, function()
+    if alive() then
+        Esp.RefreshPanels()
+    end
+end, { Name = "esp_panels" })
+
+SKXOnUnload(function()
+    EspState.Mobs = false
+    EspState.Players = false
+    EspState.Fruits = false
+    Esp.DestroyAll()
+    if EspRenderConn then
+        pcall(function()
+            EspRenderConn:Disconnect()
+        end)
+        EspRenderConn = nil
+    end
+end)
+
+if env.SKX then
+    env.SKX.ESP = {
+        State = EspState,
+        Collect = Esp.Collect,
+        DestroyAll = Esp.DestroyAll,
+        DrawingAvailable = Esp.DrawingAvailable,
+        StatusText = Esp.StatusText,
+    }
+end
+
+------------------------------------------------------------------------
+-- UI: ESP tab
+------------------------------------------------------------------------
+local EspTab = env.SKX and env.SKX.Tabs and env.SKX.Tabs.ESP
+if EspTab then
+    local ui = EspUI
+    ui.Section = EspTab:Section({
+        Title = L("esp_section_title"),
+        Icon = "eye",
+        Box = true,
+        BoxBorder = true,
+        Opened = true,
+    })
+    ui.Tip = ui.Section:Paragraph({
+        Title = L("esp_tip_title"),
+        Desc = L("esp_tip_desc"),
+    })
+    ui.MobsToggle = ui.Section:Toggle({
+        Title = L("esp_mobs_toggle"),
+        Desc = L("esp_mobs_desc"),
+        Value = false,
+        Icon = "skull",
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            EspState.Mobs = v == true
+            log("esp: mobs " .. (EspState.Mobs and "ON" or "OFF"))
+        end,
+    })
+    ui.PlayersToggle = ui.Section:Toggle({
+        Title = L("esp_players_toggle"),
+        Desc = L("esp_players_desc"),
+        Value = false,
+        Icon = "users",
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            EspState.Players = v == true
+            log("esp: players " .. (EspState.Players and "ON" or "OFF"))
+        end,
+    })
+    ui.FruitsToggle = ui.Section:Toggle({
+        Title = L("esp_fruits_toggle"),
+        Desc = L("esp_fruits_desc"),
+        Value = false,
+        Icon = "apple",
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            EspState.Fruits = v == true
+            log("esp: fruits " .. (EspState.Fruits and "ON" or "OFF"))
+        end,
+    })
+    ui.DistSlider = ui.Section:Slider({
+        Title = L("esp_dist_slider"),
+        Desc = L("esp_dist_desc"),
+        Value = { Min = 100, Max = 5000, Default = 2500 },
+        Step = 50,
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            EspState.MaxDist = tonumber(v) or EspState.MaxDist
+        end,
+    })
+    ui.StatusPara = ui.Section:Paragraph({
+        Title = L("esp_status_title"),
+        Desc = "",
+    })
+
+    SKXBindText(function()
+        setSectionTitleSafe(ui.Section, L("esp_section_title"))
+        local function setEl(el, titleKey, descKey)
+            if not el then
+                return
+            end
+            pcall(function()
+                el:SetTitle(L(titleKey))
+                if descKey then
+                    el:SetDesc(L(descKey))
+                end
+            end)
+        end
+        setEl(ui.Tip, "esp_tip_title", "esp_tip_desc")
+        setEl(ui.MobsToggle, "esp_mobs_toggle", "esp_mobs_desc")
+        setEl(ui.PlayersToggle, "esp_players_toggle", "esp_players_desc")
+        setEl(ui.FruitsToggle, "esp_fruits_toggle", "esp_fruits_desc")
+        setEl(ui.DistSlider, "esp_dist_slider", "esp_dist_desc")
+        Esp.RefreshPanels()
+    end)
+end
+
+end)()
+end
+
+-- ==================== 49_teleports.lua ====================
+--[[
+    Fragment 49_teleports: Teleports tab — locations (workspace._WorldOrigin.Locations),
+    NPCs (workspace.NPCs), enemy spawns (workspace._WorldOrigin.EnemySpawns) and quest giver.
+    Instant CFrame teleport or TweenService tween with BodyVelocity float.
+
+    Game paths: _WorldOrigin.Locations (24 parts), EnemySpawns (153 parts, "Mob [Lv. N]"),
+    workspace.NPCs (streamed) — [VERIFIED: 2026-12-28, Xeno] by stage 4 dump.
+    Actual teleport/tween behaviour — [UNVERIFIED] until checked in Xeno.
+]]
+
+if true then (function()
+local TeleportState = {
+    UseTween = false,
+    Speed = 280,
+    OffsetY = 4,
+    Busy = false,
+    Generation = 0,
+    LastTarget = "",
+    SelectedLoc = "",
+    SelectedNpc = "",
+    SelectedSpawn = "",
+    LocCount = 0,
+    NpcCount = 0,
+    SpawnCount = 0,
+}
+
+local TpUI = {}
+local Teleports = {}
+local TpLocations = {}
+local TpNpcs = {}
+local TpSpawns = {}
+local TpFloatName = "SKX_TP_FLOAT"
+local TpFloatRoot = nil
+local TpTween = nil
+
+local function TpNotify(titleKey, content, icon)
+    pcall(function()
+        WindUI:Notify({
+            Title = L(titleKey),
+            Content = tostring(content or ""),
+            Duration = 4,
+            Icon = icon or "map-pin",
+        })
+    end)
+end
+
+local function TpGetChar()
+    local move = env.SKX and env.SKX.Move
+    if move and type(move.GetCharacter) == "function" then
+        local char, hum, root = move.GetCharacter()
+        if root then
+            return char, hum, root
+        end
+    end
+    local char = LP and LP.Character
+    if not char then
+        local chars = workspace:FindFirstChild("Characters")
+        char = chars and chars:FindFirstChild(LP and LP.Name or "")
+    end
+    if not char then
+        return nil, nil, nil
+    end
+    return char, char:FindFirstChildOfClass("Humanoid"), char:FindFirstChild("HumanoidRootPart")
+end
+
+local function TpPartPosition(inst)
+    if not inst then
+        return nil
+    end
+    local ok, pos = pcall(function()
+        if inst:IsA("BasePart") then
+            return inst.Position
+        end
+        if inst:IsA("Model") then
+            local part = inst.PrimaryPart or inst:FindFirstChild("HumanoidRootPart") or inst:FindFirstChild("Handle")
+            if part and part:IsA("BasePart") then
+                return part.Position
+            end
+            return inst:GetPivot().Position
+        end
+        if inst:IsA("Attachment") then
+            return inst.WorldPosition
+        end
+        return nil
+    end)
+    if ok and typeof(pos) == "Vector3" then
+        return pos
+    end
+    return nil
+end
+
+local function TpModelPosition(model)
+    if not model then
+        return nil
+    end
+    local ok, pos = pcall(function()
+        local part = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart or model:FindFirstChild("Handle")
+        if part and part:IsA("BasePart") then
+            return part.Position
+        end
+        return model:GetPivot().Position
+    end)
+    if ok and typeof(pos) == "Vector3" then
+        return pos
+    end
+    return nil
+end
+
+local function TpUniqueLabel(counts, base)
+    base = tostring(base or "?")
+    local n = (counts[base] or 0) + 1
+    counts[base] = n
+    if n == 1 then
+        return base
+    end
+    return base .. " #" .. tostring(n)
+end
+
+local function TpSortChildren(children)
+    local out = {}
+    if type(children) ~= "table" then
+        return out
+    end
+    for _, c in ipairs(children) do
+        out[#out + 1] = c
+    end
+    local function sortPos(inst)
+        local pos = TpPartPosition(inst) or TpModelPosition(inst)
+        if pos then
+            return pos
+        end
+        return nil
+    end
+    table.sort(out, function(a, b)
+        local an, bn = tostring(a.Name), tostring(b.Name)
+        if an ~= bn then
+            return an < bn
+        end
+        -- Duplicate names (Skylands x3, Desert x2, Observatory x2): order by position
+        -- so labels "#2", "#3" are stable between refreshes.
+        local ap, bp = sortPos(a), sortPos(b)
+        if ap and bp then
+            local ax, bx = math.floor(ap.X + 0.5), math.floor(bp.X + 0.5)
+            if ax ~= bx then
+                return ax < bx
+            end
+            local az, bz = math.floor(ap.Z + 0.5), math.floor(bp.Z + 0.5)
+            if az ~= bz then
+                return az < bz
+            end
+            local ay, by = math.floor(ap.Y + 0.5), math.floor(bp.Y + 0.5)
+            if ay ~= by then
+                return ay < by
+            end
+        elseif ap ~= nil or bp ~= nil then
+            return ap ~= nil
+        end
+        return tostring(a) < tostring(b)
+    end)
+    return out
+end
+
+function Teleports.RefreshTargets()
+    -- Keep the exported tables stable: clear in place (SKX.Teleports.Locations etc.).
+    for i = #TpLocations, 1, -1 do
+        TpLocations[i] = nil
+    end
+    for i = #TpNpcs, 1, -1 do
+        TpNpcs[i] = nil
+    end
+    for i = #TpSpawns, 1, -1 do
+        TpSpawns[i] = nil
+    end
+    local world = workspace:FindFirstChild("_WorldOrigin")
+
+    -- Locations
+    local locFolder = world and world:FindFirstChild("Locations")
+    if locFolder then
+        local ok, kids = pcall(function()
+            return locFolder:GetChildren()
+        end)
+        if ok and kids then
+            local counts = {}
+            for _, c in ipairs(TpSortChildren(kids)) do
+                local pos = TpPartPosition(c)
+                if pos then
+                    local label = TpUniqueLabel(counts, c.Name)
+                    TpLocations[#TpLocations + 1] = {
+                        Label = label,
+                        Value = "loc:" .. label,
+                        Pos = pos,
+                    }
+                end
+            end
+        end
+    end
+
+    -- NPCs
+    local npcFolder = workspace:FindFirstChild("NPCs")
+    if npcFolder then
+        local ok, kids = pcall(function()
+            return npcFolder:GetChildren()
+        end)
+        if ok and kids then
+            local counts = {}
+            for _, c in ipairs(TpSortChildren(kids)) do
+                local pos = TpModelPosition(c)
+                if pos then
+                    local label = TpUniqueLabel(counts, c.Name)
+                    TpNpcs[#TpNpcs + 1] = {
+                        Label = label,
+                        Value = "npc:" .. label,
+                        Pos = pos,
+                    }
+                end
+            end
+        end
+    end
+
+    -- Enemy spawns grouped by name, sorted by level then name
+    local spawnFolder = world and world:FindFirstChild("EnemySpawns")
+    if spawnFolder then
+        local ok, kids = pcall(function()
+            return spawnFolder:GetChildren()
+        end)
+        if ok and kids then
+            local groups = {}
+            local order = {}
+            for _, c in ipairs(kids) do
+                local pos = TpPartPosition(c)
+                if pos then
+                    local name = tostring(c.Name)
+                    local g = groups[name]
+                    if not g then
+                        local level = tonumber(name:match("%[Lv%.%s*(%d+)%]")) or 0
+                        g = { Name = name, Sum = Vector3.zero, Count = 0, Level = level }
+                        groups[name] = g
+                        order[#order + 1] = g
+                    end
+                    g.Sum = g.Sum + pos
+                    g.Count = g.Count + 1
+                end
+            end
+            table.sort(order, function(a, b)
+                if a.Level ~= b.Level then
+                    return a.Level < b.Level
+                end
+                return a.Name < b.Name
+            end)
+            for _, g in ipairs(order) do
+                if g.Count > 0 then
+                    TpSpawns[#TpSpawns + 1] = {
+                        Label = g.Name,
+                        Value = "spawn:" .. g.Name,
+                        Pos = g.Sum / g.Count,
+                        Level = g.Level,
+                    }
+                end
+            end
+        end
+    end
+
+    TeleportState.LocCount = #TpLocations
+    TeleportState.NpcCount = #TpNpcs
+    TeleportState.SpawnCount = #TpSpawns
+    log(("tp: targets locations=%d npcs=%d spawns=%d"):format(#TpLocations, #TpNpcs, #TpSpawns))
+    return #TpLocations, #TpNpcs, #TpSpawns
+end
+
+local function TpDropdownValues(list, emptyKey)
+    local values = {}
+    if #list == 0 then
+        values[1] = { Title = L(emptyKey), Value = "" }
+    else
+        for _, e in ipairs(list) do
+            values[#values + 1] = { Title = e.Label, Value = e.Value }
+        end
+    end
+    return values
+end
+
+function Teleports.RefreshDropdowns()
+    if not TpUI.LocDropdown then
+        return
+    end
+    local locVals = TpDropdownValues(TpLocations, "tp_no_locations")
+    local npcVals = TpDropdownValues(TpNpcs, "tp_no_npcs")
+    local spawnVals = TpDropdownValues(TpSpawns, "tp_no_spawns")
+    pcall(function()
+        TpUI.LocDropdown:Refresh(locVals)
+    end)
+    pcall(function()
+        TpUI.NpcDropdown:Refresh(npcVals)
+    end)
+    pcall(function()
+        TpUI.SpawnDropdown:Refresh(spawnVals)
+    end)
+end
+
+local function TpFindEntry(list, value)
+    if type(value) ~= "string" or value == "" then
+        return nil
+    end
+    for _, e in ipairs(list) do
+        if e.Value == value then
+            return e
+        end
+    end
+    return nil
+end
+
+local function TpDestroyFloat()
+    local root = TpFloatRoot
+    if not root then
+        local _, _, r = TpGetChar()
+        root = r
+    end
+    if not root then
+        TpFloatRoot = nil
+        return
+    end
+    pcall(function()
+        local bv = root:FindFirstChild(TpFloatName)
+        if bv then
+            bv:Destroy()
+        end
+    end)
+    TpFloatRoot = nil
+end
+
+local function TpCreateFloat(root)
+    if not root then
+        return
+    end
+    TpFloatRoot = root
+    if root:FindFirstChild(TpFloatName) then
+        return
+    end
+    pcall(function()
+        local bv = Instance.new("BodyVelocity")
+        bv.Name = TpFloatName
+        bv.Velocity = Vector3.zero
+        bv.MaxForce = Vector3.new(1e9, 1e9, 1e9)
+        bv.Parent = root
+    end)
+end
+
+function Teleports.Stop()
+    TeleportState.Generation = (TeleportState.Generation or 0) + 1
+    if TpTween then
+        local tw = TpTween
+        TpTween = nil
+        pcall(function()
+            tw:Cancel()
+        end)
+    end
+    TpDestroyFloat()
+    TeleportState.Busy = false
+end
+
+function Teleports.Go(pos, label)
+    if not alive() then
+        return false, "unloaded"
+    end
+    if typeof(pos) ~= "Vector3" then
+        return false, "bad_pos"
+    end
+    local char, hum, root = TpGetChar()
+    if not root then
+        log("tp: character not found")
+        TpNotify("tp_status_title", L("tp_need_char"), "x")
+        return false, "no_char"
+    end
+    label = tostring(label or "?")
+    local offset = tonumber(TeleportState.OffsetY) or 4
+    local targetPos = pos + Vector3.new(0, offset, 0)
+    local targetCF = CFrame.new(targetPos)
+
+    Teleports.Stop()
+    local gen = TeleportState.Generation
+    TeleportState.Busy = true
+    TeleportState.LastTarget = label
+
+    if not TeleportState.UseTween then
+        local ok, err = pcall(function()
+            root.CFrame = targetCF
+            root.AssemblyLinearVelocity = Vector3.zero
+            root.AssemblyAngularVelocity = Vector3.zero
+        end)
+        if TeleportState.Generation == gen then
+            TeleportState.Busy = false
+        end
+        if ok then
+            log(("tp: %s (instant)"):format(label))
+            return true
+        end
+        log("tp: instant error: " .. tostring(err))
+        return false, tostring(err)
+    end
+
+    task.spawn(function()
+        local okRun, errRun = pcall(function()
+            local dok, dist = pcall(function()
+                return (root.Position - targetPos).Magnitude
+            end)
+            dist = dok and tonumber(dist) or 0
+            local speed = math.clamp(tonumber(TeleportState.Speed) or 280, 50, 1200)
+            if dist <= 6 then
+                pcall(function()
+                    root.CFrame = targetCF
+                    root.AssemblyLinearVelocity = Vector3.zero
+                    root.AssemblyAngularVelocity = Vector3.zero
+                end)
+                if TeleportState.Generation == gen then
+                    TeleportState.Busy = false
+                end
+                log(("tp: %s (close, instant)"):format(label))
+                return
+            end
+            TpCreateFloat(root)
+            local duration = math.max(dist / speed, 0.05)
+            local done = false
+            local tween
+            local conn
+            local okCreate = pcall(function()
+                tween = TweenService:Create(root, TweenInfo.new(duration, Enum.EasingStyle.Linear), { CFrame = targetCF })
+                TpTween = tween
+                conn = tween.Completed:Connect(function()
+                    done = true
+                end)
+                tween:Play()
+            end)
+            if not okCreate or not tween then
+                pcall(function()
+                    root.CFrame = targetCF
+                    root.AssemblyLinearVelocity = Vector3.zero
+                end)
+                if TeleportState.Generation == gen then
+                    TeleportState.Busy = false
+                    TpDestroyFloat()
+                end
+                log(("tp: %s (tween create failed, instant)"):format(label))
+                return
+            end
+            local deadline = os.clock() + duration + 5
+            while alive() and TeleportState.Generation == gen and not done and os.clock() < deadline do
+                local _, h2, r2 = TpGetChar()
+                if not r2 or r2 ~= root or not h2 or h2.Health <= 0 then
+                    break
+                end
+                task.wait(0.05)
+            end
+            pcall(function()
+                if conn then
+                    conn:Disconnect()
+                end
+            end)
+            if TeleportState.Generation ~= gen then
+                return
+            end
+            if not done then
+                pcall(function()
+                    tween:Cancel()
+                end)
+            end
+            pcall(function()
+                root.CFrame = targetCF
+                root.AssemblyLinearVelocity = Vector3.zero
+                root.AssemblyAngularVelocity = Vector3.zero
+            end)
+            TpTween = nil
+            TpDestroyFloat()
+            TeleportState.Busy = false
+            log(("tp: %s (tween %.1f studs in %.2fs)"):format(label, dist, duration))
+        end)
+        if not okRun then
+            log("tp: tween error: " .. tostring(errRun))
+            if TeleportState.Generation == gen then
+                TeleportState.Busy = false
+                TpTween = nil
+                TpDestroyFloat()
+            end
+        end
+    end)
+    return true
+end
+
+function Teleports.GoLocation(value)
+    if #TpLocations == 0 then
+        Teleports.RefreshTargets()
+        Teleports.RefreshDropdowns()
+    end
+    local entry = TpFindEntry(TpLocations, value)
+    if not entry then
+        return false, "no_selection"
+    end
+    return Teleports.Go(entry.Pos, entry.Label)
+end
+
+function Teleports.GoNpc(value)
+    if #TpNpcs == 0 then
+        Teleports.RefreshTargets()
+        Teleports.RefreshDropdowns()
+    end
+    local entry = TpFindEntry(TpNpcs, value)
+    if not entry then
+        return false, "no_selection"
+    end
+    return Teleports.Go(entry.Pos, entry.Label)
+end
+
+function Teleports.GoSpawn(value)
+    if #TpSpawns == 0 then
+        Teleports.RefreshTargets()
+        Teleports.RefreshDropdowns()
+    end
+    local entry = TpFindEntry(TpSpawns, value)
+    if not entry then
+        return false, "no_selection"
+    end
+    local label = entry.Label .. " (spawn)"
+    return Teleports.Go(entry.Pos, label)
+end
+
+function Teleports.FindQuestGiver()
+    local level = 1
+    pcall(function()
+        local data = LP and LP:FindFirstChild("Data")
+        local lvl = data and data:FindFirstChild("Level")
+        level = tonumber(lvl and lvl.Value) or 1
+    end)
+    local entry = nil
+    local farm = env.SKX and env.SKX.Farm
+    if farm and type(farm.PickQuest) == "function" then
+        local ok, e = pcall(farm.PickQuest, level)
+        if ok and type(e) == "table" then
+            entry = e
+        end
+    end
+    if farm and entry and type(farm.FindQuestGiver) == "function" then
+        local ok, pos, name = pcall(farm.FindQuestGiver, entry)
+        if ok and typeof(pos) == "Vector3" then
+            return pos, name or "Quest Giver"
+        end
+    end
+    -- Fallback: NPC names — "quest"/"giver", quest prefix ("MarineQuest" -> "marine"),
+    -- or "leader"/"recruiter" (Marine Leader / Pirate Recruiter on starter islands).
+    local npcs = workspace:FindFirstChild("NPCs")
+    if not npcs then
+        return nil
+    end
+    local want = entry and tostring(entry.Quest or ""):lower():gsub("quest%d*$", "") or ""
+    local _, _, root = TpGetChar()
+    local myPos = root and root.Position or Vector3.zero
+    local bestPos, bestName, bestScore, bestDist = nil, nil, 0, math.huge
+    local ok, kids = pcall(function()
+        return npcs:GetChildren()
+    end)
+    if not ok or not kids then
+        return nil
+    end
+    for _, npc in ipairs(kids) do
+        local name = tostring(npc.Name)
+        local low = name:lower()
+        local score = 0
+        if string.find(low, "quest", 1, true) or string.find(low, "giver", 1, true) then
+            score = score + 4
+        end
+        if want ~= "" and string.find(low, want, 1, true) then
+            score = score + 3
+        end
+        if string.find(low, "leader", 1, true) or string.find(low, "recruiter", 1, true) then
+            score = score + 2
+        end
+        if string.find(low, "dealer", 1, true) or string.find(low, "boat", 1, true) then
+            score = score - 2
+        end
+        local pos = TpModelPosition(npc)
+        if pos and score > 0 then
+            local d = 0
+            pcall(function()
+                d = (pos - myPos).Magnitude
+            end)
+            if score > bestScore or (score == bestScore and d < bestDist) then
+                bestPos, bestName, bestScore, bestDist = pos, name, score, d
+            end
+        end
+    end
+    if bestPos then
+        return bestPos, bestName
+    end
+    return nil
+end
+
+function Teleports.GoQuestGiver()
+    local pos, name = Teleports.FindQuestGiver()
+    if not pos then
+        log("tp: quest giver not found")
+        TpNotify("tp_status_title", L("tp_giver_not_found"), "x")
+        return false, "no_giver"
+    end
+    local ok, err = Teleports.Go(pos, name)
+    if ok then
+        log("tp: quest giver -> " .. tostring(name))
+    end
+    return ok, err
+end
+
+function Teleports.RefreshPanels()
+    if not TpUI.StatusPara then
+        return
+    end
+    local _, _, root = TpGetChar()
+    local posText = L("tp_none")
+    if root then
+        pcall(function()
+            local p = root.Position
+            posText = ("%d, %d, %d"):format(math.floor(p.X), math.floor(p.Y), math.floor(p.Z))
+        end)
+    end
+    local toggles = TeleportState.UseTween and L("util_on") or L("util_off")
+    local targetText = TeleportState.LastTarget ~= "" and TeleportState.LastTarget or L("tp_none")
+    pcall(function()
+        TpUI.StatusPara:SetTitle(L("tp_status_title"))
+        TpUI.StatusPara:SetDesc(L("tp_status_tpl", posText, #TpLocations, #TpNpcs, #TpSpawns, toggles, targetText))
+    end)
+end
+
+SKXEvery(0.5, function()
+    if alive() then
+        Teleports.RefreshPanels()
+    end
+end, { Name = "tp_panels" })
+
+SKXOnUnload(function()
+    Teleports.Stop()
+    TeleportState.UseTween = false
+end)
+
+if env.SKX then
+    env.SKX.Teleports = {
+        State = TeleportState,
+        RefreshTargets = Teleports.RefreshTargets,
+        RefreshDropdowns = Teleports.RefreshDropdowns,
+        Go = Teleports.Go,
+        GoLocation = Teleports.GoLocation,
+        GoNpc = Teleports.GoNpc,
+        GoSpawn = Teleports.GoSpawn,
+        GoQuestGiver = Teleports.GoQuestGiver,
+        FindQuestGiver = Teleports.FindQuestGiver,
+        Stop = Teleports.Stop,
+        Locations = TpLocations,
+        Npcs = TpNpcs,
+        Spawns = TpSpawns,
+    }
+end
+
+------------------------------------------------------------------------
+-- UI: Teleports tab
+------------------------------------------------------------------------
+local TpTab = env.SKX and env.SKX.Tabs and env.SKX.Tabs.Teleports
+if TpTab then
+    local ui = TpUI
+    ui.Section = TpTab:Section({
+        Title = L("tp_section_title"),
+        Icon = "map-pin",
+        Box = true,
+        BoxBorder = true,
+        Opened = true,
+    })
+    ui.Tip = ui.Section:Paragraph({
+        Title = L("tp_tip_title"),
+        Desc = L("tp_tip_desc"),
+    })
+    ui.StatusPara = ui.Section:Paragraph({
+        Title = L("tp_status_title"),
+        Desc = "",
+    })
+    ui.RefreshBtn = ui.Section:Button({
+        Title = L("tp_refresh_btn"),
+        Desc = L("tp_refresh_btn_desc"),
+        Icon = "refresh-cw",
+        Callback = function()
+            if not alive() then
+                return
+            end
+            task.spawn(function()
+                Teleports.RefreshTargets()
+                Teleports.RefreshDropdowns()
+                Teleports.RefreshPanels()
+            end)
+        end,
+    })
+    ui.TweenToggle = ui.Section:Toggle({
+        Title = L("tp_tween_toggle"),
+        Desc = L("tp_tween_toggle_desc"),
+        Value = false,
+        Icon = "navigation",
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            TeleportState.UseTween = v == true
+            log("tp: tween " .. (TeleportState.UseTween and "ON" or "OFF"))
+        end,
+    })
+    ui.SpeedSlider = ui.Section:Slider({
+        Title = L("tp_speed_slider"),
+        Desc = L("tp_speed_slider_desc"),
+        Value = { Min = 100, Max = 1000, Default = 280 },
+        Step = 20,
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            TeleportState.Speed = tonumber(v) or TeleportState.Speed
+        end,
+    })
+
+    ui.LocDropdown = ui.Section:Dropdown({
+        Title = L("tp_loc_dropdown"),
+        Desc = L("tp_loc_dropdown_desc"),
+        Icon = "map-pin",
+        Values = { { Title = L("tp_none"), Value = "" } },
+        MenuWidth = 220,
+        Callback = function(selected)
+            if not alive() then
+                return
+            end
+            local v = type(selected) == "table" and selected.Value or selected
+            TeleportState.SelectedLoc = tostring(v or "")
+        end,
+    })
+    ui.LocBtn = ui.Section:Button({
+        Title = L("tp_loc_btn"),
+        Desc = L("tp_loc_btn_desc"),
+        Icon = "navigation",
+        Callback = function()
+            if not alive() then
+                return
+            end
+            local ok, err = Teleports.GoLocation(TeleportState.SelectedLoc)
+            if not ok and err == "no_selection" then
+                TpNotify("tp_status_title", L("tp_need_select"), "x")
+            elseif not ok and err == "no_char" then
+                -- Go() already notified
+            end
+        end,
+    })
+
+    ui.NpcDropdown = ui.Section:Dropdown({
+        Title = L("tp_npc_dropdown"),
+        Desc = L("tp_npc_dropdown_desc"),
+        Icon = "users",
+        Values = { { Title = L("tp_none"), Value = "" } },
+        MenuWidth = 220,
+        Callback = function(selected)
+            if not alive() then
+                return
+            end
+            local v = type(selected) == "table" and selected.Value or selected
+            TeleportState.SelectedNpc = tostring(v or "")
+        end,
+    })
+    ui.NpcBtn = ui.Section:Button({
+        Title = L("tp_npc_btn"),
+        Desc = L("tp_npc_btn_desc"),
+        Icon = "navigation",
+        Callback = function()
+            if not alive() then
+                return
+            end
+            local ok, err = Teleports.GoNpc(TeleportState.SelectedNpc)
+            if not ok and err == "no_selection" then
+                TpNotify("tp_status_title", L("tp_need_select"), "x")
+            end
+        end,
+    })
+
+    ui.SpawnDropdown = ui.Section:Dropdown({
+        Title = L("tp_spawn_dropdown"),
+        Desc = L("tp_spawn_dropdown_desc"),
+        Icon = "skull",
+        Values = { { Title = L("tp_none"), Value = "" } },
+        MenuWidth = 260,
+        Callback = function(selected)
+            if not alive() then
+                return
+            end
+            local v = type(selected) == "table" and selected.Value or selected
+            TeleportState.SelectedSpawn = tostring(v or "")
+        end,
+    })
+    ui.SpawnBtn = ui.Section:Button({
+        Title = L("tp_spawn_btn"),
+        Desc = L("tp_spawn_btn_desc"),
+        Icon = "navigation",
+        Callback = function()
+            if not alive() then
+                return
+            end
+            local ok, err = Teleports.GoSpawn(TeleportState.SelectedSpawn)
+            if not ok and err == "no_selection" then
+                TpNotify("tp_status_title", L("tp_need_select"), "x")
+            end
+        end,
+    })
+
+    ui.GiverBtn = ui.Section:Button({
+        Title = L("tp_giver_btn"),
+        Desc = L("tp_giver_btn_desc"),
+        Icon = "signpost",
+        Callback = function()
+            if not alive() then
+                return
+            end
+            task.spawn(function()
+                Teleports.GoQuestGiver()
+            end)
+        end,
+    })
+
+    SKXBindText(function()
+        setSectionTitleSafe(ui.Section, L("tp_section_title"))
+        local function setEl(el, titleKey, descKey)
+            if not el then
+                return
+            end
+            pcall(function()
+                el:SetTitle(L(titleKey))
+                if descKey then
+                    el:SetDesc(L(descKey))
+                end
+            end)
+        end
+        setEl(ui.Tip, "tp_tip_title", "tp_tip_desc")
+        setEl(ui.RefreshBtn, "tp_refresh_btn", "tp_refresh_btn_desc")
+        setEl(ui.TweenToggle, "tp_tween_toggle", "tp_tween_toggle_desc")
+        setEl(ui.SpeedSlider, "tp_speed_slider", "tp_speed_slider_desc")
+        setEl(ui.LocDropdown, "tp_loc_dropdown", "tp_loc_dropdown_desc")
+        setEl(ui.LocBtn, "tp_loc_btn", "tp_loc_btn_desc")
+        setEl(ui.NpcDropdown, "tp_npc_dropdown", "tp_npc_dropdown_desc")
+        setEl(ui.NpcBtn, "tp_npc_btn", "tp_npc_btn_desc")
+        setEl(ui.SpawnDropdown, "tp_spawn_dropdown", "tp_spawn_dropdown_desc")
+        setEl(ui.SpawnBtn, "tp_spawn_btn", "tp_spawn_btn_desc")
+        setEl(ui.GiverBtn, "tp_giver_btn", "tp_giver_btn_desc")
+        Teleports.RefreshPanels()
+    end)
+
+    task.spawn(function()
+        if alive() then
+            Teleports.RefreshTargets()
+            Teleports.RefreshDropdowns()
+            Teleports.RefreshPanels()
+        end
+    end)
+end
+end)()
+end
+
+-- ==================== 50_utility.lua ====================
+--[[
+    Fragment 50_utility: Settings extras — FPS Boost (QualityLevel / GlobalShadows / setfpscap),
+    menu toggle key (WindUI Keybind + Window:SetToggleKey), Rejoin and Unload.
+
+    Executor functions (settings, setfpscap) are looked up through SKXGlobal with fallbacks.
+    All game/UI calls are wrapped in pcall. [UNVERIFIED] until checked in Xeno.
+]]
+
+if true then (function()
+local UtilityState = {
+    FpsBoost = false,
+    FpsCap = 240,
+    MenuKey = "RightControl",
+    QualityBefore = nil,
+    ShadowsBefore = nil,
+    LastError = "",
+    Applied = false,
+}
+
+local UtilityUI = {}
+local Utility = {}
+
+local function UtilityNotify(titleKey, content, icon, duration)
+    pcall(function()
+        WindUI:Notify({
+            Title = L(titleKey),
+            Content = tostring(content or ""),
+            Duration = tonumber(duration) or 4,
+            Icon = icon or "zap",
+        })
+    end)
+end
+
+local function UtilityLighting()
+    local ok, lighting = pcall(function()
+        return game:GetService("Lighting")
+    end)
+    if ok then
+        return lighting
+    end
+    return nil
+end
+
+local function UtilitySettingsObj()
+    local fn = SKXGlobal("settings")
+    if type(fn) ~= "function" then
+        return nil, nil
+    end
+    local ok, obj = pcall(fn)
+    if ok and obj ~= nil then
+        return obj, fn
+    end
+    return nil, fn
+end
+
+local function UtilitySetFpsCap(n)
+    local fn = SKXGlobal("setfpscap")
+    if type(fn) ~= "function" then
+        return false, "no setfpscap"
+    end
+    local ok, err = pcall(fn, tonumber(n) or 60)
+    if not ok then
+        return false, tostring(err)
+    end
+    return true
+end
+
+function Utility.ApplyFpsBoost(on)
+    on = on == true
+    if on == UtilityState.FpsBoost and UtilityState.Applied then
+        return true
+    end
+    local lighting = UtilityLighting()
+    if on then
+        local s = UtilitySettingsObj()
+        if s and s.Rendering then
+            local okQ, prevQ = pcall(function()
+                return s.Rendering.QualityLevel
+            end)
+            if okQ then
+                UtilityState.QualityBefore = prevQ
+            end
+            local okSet, errSet = pcall(function()
+                s.Rendering.QualityLevel = Enum.QualityLevel.Level01
+            end)
+            if not okSet then
+                UtilityState.LastError = "quality: " .. tostring(errSet)
+            end
+        end
+        if lighting then
+            local okS, prevS = pcall(function()
+                return lighting.GlobalShadows
+            end)
+            if okS then
+                UtilityState.ShadowsBefore = prevS
+            end
+            local okSet, errSet = pcall(function()
+                lighting.GlobalShadows = false
+            end)
+            if not okSet then
+                UtilityState.LastError = "shadows: " .. tostring(errSet)
+            end
+        end
+        local okCap, capErr = UtilitySetFpsCap(UtilityState.FpsCap)
+        if not okCap then
+            UtilityState.LastError = capErr
+        end
+        UtilityState.FpsBoost = true
+        UtilityState.Applied = true
+        log(("utility: fps boost ON (cap=%s)"):format(tostring(UtilityState.FpsCap)))
+        return true
+    end
+    local s = UtilitySettingsObj()
+    if s and s.Rendering and UtilityState.QualityBefore ~= nil then
+        pcall(function()
+            s.Rendering.QualityLevel = UtilityState.QualityBefore
+        end)
+    end
+    if lighting and UtilityState.ShadowsBefore ~= nil then
+        pcall(function()
+            lighting.GlobalShadows = UtilityState.ShadowsBefore
+        end)
+    end
+    if UtilityState.FpsCap ~= 60 then
+        pcall(UtilitySetFpsCap, 60)
+    end
+    UtilityState.QualityBefore = nil
+    UtilityState.ShadowsBefore = nil
+    UtilityState.FpsBoost = false
+    UtilityState.Applied = false
+    log("utility: fps boost OFF")
+    return true
+end
+
+function Utility.SetFpsCap(n)
+    n = tonumber(n)
+    if not n then
+        return
+    end
+    UtilityState.FpsCap = math.clamp(math.floor(n + 0.5), 30, 360)
+    if UtilityState.FpsBoost then
+        local ok, err = UtilitySetFpsCap(UtilityState.FpsCap)
+        if not ok then
+            UtilityState.LastError = tostring(err)
+        end
+    end
+end
+
+function Utility.ApplyMenuKey(name)
+    if type(name) ~= "string" or name == "" then
+        return false, "bad key"
+    end
+    if name:sub(1, 5):lower() == "mouse" then
+        return false, "mouse button is not a window toggle key"
+    end
+    local okEnum, keyCode = pcall(function()
+        return Enum.KeyCode[name]
+    end)
+    if not okEnum or not keyCode then
+        return false, "not a keyboard key"
+    end
+    local okSet, errSet = pcall(function()
+        Window:SetToggleKey(keyCode)
+    end)
+    if not okSet then
+        return false, tostring(errSet)
+    end
+    UtilityState.MenuKey = name
+    return true
+end
+
+function Utility.Rejoin()
+    local ok, err = pcall(function()
+        TeleportService:Teleport(game.PlaceId, LP)
+    end)
+    if ok then
+        log(("utility: rejoin -> place %d"):format(game.PlaceId))
+        UtilityNotify("util_rejoin_notify_title", L("util_rejoin_started"), "log-out", 4)
+        return true
+    end
+    local msg = tostring(err)
+    UtilityState.LastError = msg
+    log("utility: rejoin error: " .. msg)
+    UtilityNotify("util_rejoin_notify_title", L("util_error_tpl", msg), "x", 5)
+    return false, msg
+end
+
+function Utility.Unload()
+    log("utility: unload requested")
+    task.spawn(function()
+        task.wait(0.15)
+        local fn = env.SKXUnload
+        if type(fn) ~= "function" and env.SKX then
+            fn = env.SKX.Unload
+        end
+        if type(fn) == "function" then
+            pcall(fn)
+        end
+    end)
+    return true
+end
+
+function Utility.StatusText()
+    local s = UtilitySettingsObj()
+    local quality = L("util_none")
+    if s and s.Rendering then
+        local okQ, q = pcall(function()
+            return s.Rendering.QualityLevel
+        end)
+        if okQ and q ~= nil then
+            quality = tostring(q)
+        end
+    end
+    local shadows = L("util_none")
+    local lighting = UtilityLighting()
+    if lighting then
+        local okS, v = pcall(function()
+            return lighting.GlobalShadows
+        end)
+        if okS then
+            shadows = v and L("util_on") or L("util_off")
+        end
+    end
+    local capFn = SKXGlobal("setfpscap")
+    local capText = type(capFn) == "function" and tostring(UtilityState.FpsCap) or L("util_unavailable")
+    local boostText = UtilityState.FpsBoost and L("util_on") or L("util_off")
+    return L("util_fps_status_tpl", boostText, quality, shadows, capText)
+end
+
+function Utility.RefreshPanels()
+    if not UtilityUI.StatusPara then
+        return
+    end
+    pcall(function()
+        UtilityUI.StatusPara:SetTitle(L("util_fps_status_title"))
+        UtilityUI.StatusPara:SetDesc(Utility.StatusText())
+    end)
+    if UtilityUI.MenuKeyBind then
+        pcall(function()
+            UtilityUI.MenuKeyBind:SetDesc(L("util_menu_key_desc", UtilityState.MenuKey))
+        end)
+    end
+end
+
+SKXEvery(0.5, function()
+    if not alive() then
+        return
+    end
+    -- Menu keybind: WindUI Keybind callbacks fire on key press, not on assignment,
+    -- so poll its Value and apply it to the window toggle key.
+    if UtilityUI.MenuKeyBind and type(UtilityUI.MenuKeyBind.Value) == "string" then
+        local v = UtilityUI.MenuKeyBind.Value
+        if v ~= UtilityState.MenuKey then
+            local ok, err = Utility.ApplyMenuKey(v)
+            if ok then
+                log("utility: menu key -> " .. v)
+                Utility.RefreshPanels()
+            else
+                log("utility: menu key rejected (" .. tostring(v) .. "): " .. tostring(err))
+                pcall(function()
+                    UtilityUI.MenuKeyBind:Set(UtilityState.MenuKey)
+                end)
+            end
+        end
+    end
+    Utility.RefreshPanels()
+end, { Name = "utility_panels" })
+
+SKXOnUnload(function()
+    if UtilityState.FpsBoost then
+        pcall(Utility.ApplyFpsBoost, false)
+    end
+    UtilityState.FpsBoost = false
+end)
+
+if env.SKX then
+    env.SKX.Utility = {
+        State = UtilityState,
+        ApplyFpsBoost = Utility.ApplyFpsBoost,
+        SetFpsCap = Utility.SetFpsCap,
+        ApplyMenuKey = Utility.ApplyMenuKey,
+        Rejoin = Utility.Rejoin,
+        Unload = Utility.Unload,
+        StatusText = Utility.StatusText,
+    }
+end
+
+------------------------------------------------------------------------
+-- UI: Settings tab additions (Performance + Menu/Session)
+------------------------------------------------------------------------
+if SettingsTab then
+    local ui = UtilityUI
+    ui.PerfSection = SettingsTab:Section({
+        Title = L("util_perf_section_title"),
+        Icon = "zap",
+        Box = true,
+        BoxBorder = true,
+        Opened = true,
+    })
+    ui.FpsToggle = ui.PerfSection:Toggle({
+        Title = L("util_fps_toggle"),
+        Desc = L("util_fps_toggle_desc"),
+        Value = false,
+        Icon = "zap",
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            Utility.ApplyFpsBoost(v == true)
+            Utility.RefreshPanels()
+        end,
+    })
+    ui.FpsCapSlider = ui.PerfSection:Slider({
+        Title = L("util_fpscap_slider"),
+        Desc = L("util_fpscap_slider_desc"),
+        Value = { Min = 30, Max = 360, Default = 240 },
+        Step = 10,
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            Utility.SetFpsCap(v)
+            Utility.RefreshPanels()
+        end,
+    })
+    ui.StatusPara = ui.PerfSection:Paragraph({
+        Title = L("util_fps_status_title"),
+        Desc = "",
+    })
+
+    ui.SessionSection = SettingsTab:Section({
+        Title = L("util_menu_section_title"),
+        Icon = "keyboard",
+        Box = true,
+        BoxBorder = true,
+        Opened = true,
+    })
+    ui.MenuKeyBind = ui.SessionSection:Keybind({
+        Title = L("util_menu_key_title"),
+        Desc = L("util_menu_key_desc", UtilityState.MenuKey),
+        Value = UtilityState.MenuKey,
+        Icon = "keyboard",
+        Callback = function() end,
+    })
+    ui.RejoinBtn = ui.SessionSection:Button({
+        Title = L("util_rejoin_btn"),
+        Desc = L("util_rejoin_btn_desc"),
+        Icon = "log-out",
+        Callback = function()
+            if not alive() then
+                return
+            end
+            Utility.Rejoin()
+        end,
+    })
+    ui.UnloadBtn = ui.SessionSection:Button({
+        Title = L("util_unload_btn"),
+        Desc = L("util_unload_btn_desc"),
+        Icon = "power",
+        Callback = function()
+            Utility.Unload()
+        end,
+    })
+
+    pcall(Utility.ApplyMenuKey, UtilityState.MenuKey)
+
+    SKXBindText(function()
+        setSectionTitleSafe(ui.PerfSection, L("util_perf_section_title"))
+        setSectionTitleSafe(ui.SessionSection, L("util_menu_section_title"))
+        local function setEl(el, titleKey, descKey, descArgs)
+            if not el then
+                return
+            end
+            pcall(function()
+                el:SetTitle(L(titleKey))
+                if descKey then
+                    if descArgs then
+                        el:SetDesc(L(descKey, table.unpack(descArgs)))
+                    else
+                        el:SetDesc(L(descKey))
+                    end
+                end
+            end)
+        end
+        setEl(ui.FpsToggle, "util_fps_toggle", "util_fps_toggle_desc")
+        setEl(ui.FpsCapSlider, "util_fpscap_slider", "util_fpscap_slider_desc")
+        -- Keybind title/desc: bind to element if it forwards SetTitle/SetDesc; ignore if not.
+        if ui.MenuKeyBind then
+            pcall(function()
+                ui.MenuKeyBind:SetTitle(L("util_menu_key_title"))
+            end)
+            pcall(function()
+                ui.MenuKeyBind:SetDesc(L("util_menu_key_desc", UtilityState.MenuKey))
+            end)
+        end
+        setEl(ui.RejoinBtn, "util_rejoin_btn", "util_rejoin_btn_desc")
+        setEl(ui.UnloadBtn, "util_unload_btn", "util_unload_btn_desc")
+        Utility.RefreshPanels()
+    end)
+end
+end)()
 end
 

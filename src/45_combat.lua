@@ -11,6 +11,9 @@ local CombatState = {
     AutoAttack = false,
     Range = 25,
     Attacks = 0,
+    FastAttack = false,
+    BringMobs = false,
+    WeaponMode = "Auto",
 }
 
 local function CombatGetCharacter()
@@ -104,11 +107,26 @@ local function CombatPickTool()
         return nil
     end
     local equipped = char:FindFirstChildOfClass("Tool")
+    local mode = tostring(CombatState.WeaponMode or "Auto")
+    local backpack = LP and LP:FindFirstChild("Backpack")
+    if mode ~= "Auto" then
+        local want = mode:lower()
+        if equipped and tostring(CombatToolKind(equipped)):lower() == want then
+            return equipped
+        end
+        if backpack then
+            for _, tool in ipairs(backpack:GetChildren()) do
+                if tool:IsA("Tool") and tostring(CombatToolKind(tool)):lower() == want then
+                    return tool
+                end
+            end
+        end
+        -- Requested weapon kind is not owned: fall back to the normal priority below.
+    end
     if equipped then
         return equipped
     end
     local best, bestScore = nil, -1
-    local backpack = LP and LP:FindFirstChild("Backpack")
     if backpack then
         for _, tool in ipairs(backpack:GetChildren()) do
             if tool:IsA("Tool") then
@@ -184,12 +202,78 @@ local function CombatAttackNearest(range)
     return true, enemy.Name, toolName, enemy.Distance or 0
 end
 
+function CombatBringMobs(info)
+    if not info or not info.Model or not info.Root then
+        return 0
+    end
+    local okPos, targetPos = pcall(function()
+        return info.Root.Position
+    end)
+    if not okPos or typeof(targetPos) ~= "Vector3" then
+        return 0
+    end
+    local enemies = workspace:FindFirstChild("Enemies")
+    if not enemies then
+        return 0
+    end
+    local sim = SKXGlobal("sethiddenproperty")
+    if type(sim) == "function" then
+        pcall(sim, LP, "SimulationRadius", math.huge)
+    end
+    local moved = 0
+    local okKids, kids = pcall(function()
+        return enemies:GetChildren()
+    end)
+    if not okKids or not kids then
+        return 0
+    end
+    for _, m in ipairs(kids) do
+        if m ~= info.Model and m.Name == info.Model.Name then
+            local mr, mh = nil, nil
+            pcall(function()
+                mr = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart
+                mh = m:FindFirstChildOfClass("Humanoid")
+            end)
+            if mr and mh and mh.Health > 0 then
+                local near = false
+                pcall(function()
+                    near = (mr.Position - targetPos).Magnitude <= 250
+                end)
+                if near then
+                    local okMove = pcall(function()
+                        mr.CFrame = CFrame.new(targetPos + Vector3.new(0, 3, 0))
+                        mr.AssemblyLinearVelocity = Vector3.zero
+                        mr.CanCollide = false
+                    end)
+                    if okMove then
+                        moved = moved + 1
+                    end
+                end
+            end
+        end
+    end
+    return moved
+end
+
 SKXEvery(0.4, function()
-    if not alive() or not CombatState.AutoAttack then
+    if not alive() or not CombatState.AutoAttack or CombatState.FastAttack then
         return
     end
     CombatAttackNearest(CombatState.Range)
 end, { Name = "combat_auto_attack" })
+
+SKXEvery(0.1, function()
+    if not alive() or not CombatState.AutoAttack or not CombatState.FastAttack then
+        return
+    end
+    CombatAttackNearest(CombatState.Range)
+end, { Name = "combat_fast_attack" })
+
+SKXOnUnload(function()
+    CombatState.AutoAttack = false
+    CombatState.FastAttack = false
+    CombatState.BringMobs = false
+end)
 
 if env.SKX then
     env.SKX.Combat = {
@@ -201,8 +285,19 @@ if env.SKX then
         ToolKind = CombatToolKind,
         AttackTool = CombatAttackTool,
         AttackNearest = CombatAttackNearest,
+        BringMobs = CombatBringMobs,
+        BringMobsTo = CombatBringMobs,
         SetAutoAttack = function(on)
             CombatState.AutoAttack = on == true
+        end,
+        SetFastAttack = function(on)
+            CombatState.FastAttack = on == true
+        end,
+        SetBringMobs = function(on)
+            CombatState.BringMobs = on == true
+        end,
+        SetWeaponMode = function(mode)
+            CombatState.WeaponMode = tostring(mode or "Auto")
         end,
     }
 end
@@ -255,6 +350,57 @@ if FarmTab then
             if CombatRefreshStatus then
                 CombatRefreshStatus()
             end
+        end,
+    })
+
+    local CombatFastToggle = CombatSection:Toggle({
+        Title = L("combat_fast_toggle"),
+        Desc = L("combat_fast_desc"),
+        Value = false,
+        Icon = "zap",
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            CombatState.FastAttack = v == true
+            log("fast attack: " .. tostring(CombatState.FastAttack))
+        end,
+    })
+
+    local CombatBringToggle = CombatSection:Toggle({
+        Title = L("combat_bring_toggle"),
+        Desc = L("combat_bring_desc"),
+        Value = false,
+        Icon = "users",
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            CombatState.BringMobs = v == true
+            log("bring mobs: " .. tostring(CombatState.BringMobs))
+        end,
+    })
+
+    local CombatWeaponDropdown = CombatSection:Dropdown({
+        Title = L("combat_weapon_dropdown"),
+        Desc = L("combat_weapon_dropdown_desc"),
+        Icon = "swords",
+        Values = {
+            { Title = L("combat_weapon_auto"), Value = "Auto" },
+            { Title = L("combat_weapon_melee"), Value = "Melee" },
+            { Title = L("combat_weapon_sword"), Value = "Sword" },
+            { Title = L("combat_weapon_fruit"), Value = "Blox Fruit" },
+            { Title = L("combat_weapon_gun"), Value = "Gun" },
+        },
+        Value = { Title = L("combat_weapon_auto"), Value = "Auto" },
+        MenuWidth = 200,
+        Callback = function(selected)
+            if not alive() then
+                return
+            end
+            local v = type(selected) == "table" and selected.Value or selected
+            CombatState.WeaponMode = tostring(v or "Auto")
+            log("weapon mode -> " .. CombatState.WeaponMode)
         end,
     })
 
@@ -340,6 +486,12 @@ if FarmTab then
         CombatAutoToggle:SetDesc(L("combat_auto_desc"))
         CombatRangeSlider:SetTitle(L("combat_range_slider"))
         CombatRangeSlider:SetDesc(L("combat_range_slider_desc"))
+        CombatFastToggle:SetTitle(L("combat_fast_toggle"))
+        CombatFastToggle:SetDesc(L("combat_fast_desc"))
+        CombatBringToggle:SetTitle(L("combat_bring_toggle"))
+        CombatBringToggle:SetDesc(L("combat_bring_desc"))
+        CombatWeaponDropdown:SetTitle(L("combat_weapon_dropdown"))
+        CombatWeaponDropdown:SetDesc(L("combat_weapon_dropdown_desc"))
         CombatAttackBtn:SetTitle(L("combat_attack_btn"))
         CombatAttackBtn:SetDesc(L("combat_attack_btn_desc"))
         if CombatRefreshStatus then

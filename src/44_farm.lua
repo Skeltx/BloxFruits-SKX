@@ -679,6 +679,10 @@ function SkxFarm.KillMob(entry, info)
             root.CFrame = CFrame.new(hoverPos) * CFrame.Angles(-math.pi / 2, 0, 0)
         end)
         SkxFarm.Float(root)
+        local combatState = combat.State
+        if combatState and combatState.BringMobs and type(combat.BringMobsTo) == "function" then
+            pcall(combat.BringMobsTo, info)
+        end
         local tool = (type(combat.PickTool) == "function") and combat.PickTool() or nil
         if not tool then
             SkxFarm.SetStatus("farm_st_no_tool")
@@ -695,7 +699,7 @@ function SkxFarm.KillMob(entry, info)
                 log("farm: attack failed: " .. tostring(atkRes))
             end
             SkxFarm.SetStatus("farm_st_killing", mob.Name)
-            task.wait(0.15)
+            task.wait(combatState and combatState.FastAttack and 0.05 or 0.15)
         end
         guard = guard + 1
         if guard > 4000 then
@@ -1783,6 +1787,7 @@ if env.SKX then
         TeamTick = SkxFarm.TeamTick,
         CodesStep = SkxFarm.CodesStep,
         ClickChooseTeam = SkxFarm.ClickChooseTeam,
+        FindQuestGiver = SkxFarm.FindQuestGiver,
         StatusText = SkxFarm.StatusText,
         TaskProgressText = SkxFarm.TaskProgressText,
         BuildDump = SkxFarm.BuildDump,

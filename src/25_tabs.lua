@@ -36,7 +36,7 @@ local themeValues, themeEntries = buildThemeValues()
 themeValuesLang = SKXGetLanguage()
 
 ------------------------------------------------------------------------
--- Placeholder tabs for upcoming stages
+-- Feature tabs (filled in by later fragments: Farm 42/44/45, Fruits 46, ESP 48, Teleports 49, Movement 40)
 ------------------------------------------------------------------------
 local FeatureTabs = {
     {
@@ -50,12 +50,10 @@ local FeatureTabs = {
     {
         key = "esp",
         icon = "eye",
-        descKey = "tab_esp_soon",
     },
     {
         key = "teleports",
         icon = "map-pin",
-        descKey = "tab_teleports_soon",
     },
     {
         key = "movement",

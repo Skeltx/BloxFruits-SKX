@@ -24,6 +24,8 @@ local MoveState = {
     FlyDownHeld = false,
     FlyGuiOpen = false,
     FlyGuiMinimized = false,
+    AntiAfk = false,
+    AntiFall = false,
 }
 
 local MOVE_SPEED_MIN = 16
@@ -44,6 +46,8 @@ local MoveFlyRig = nil
 local MoveStepConn = nil
 local MoveBindConn = nil
 local MoveJumpConn = nil
+local MoveIdleConn = nil
+local MoveLastSafeCFrame = nil
 local FlyGuiRefreshHook = nil
 
 local function MoveGetCharacter()
@@ -530,6 +534,74 @@ local function MoveSetFlyMultiplier(value)
 end
 
 ------------------------------------------------------------------------
+-- Anti-AFK + Anti-Fall
+------------------------------------------------------------------------
+do
+    local ok, conn = pcall(function()
+        return LP.Idled:Connect(function()
+            if not alive() or not MoveState.AntiAfk then
+                return
+            end
+            pcall(function()
+                VirtualUser:CaptureController()
+                VirtualUser:ClickButton2(Vector2.new())
+            end)
+        end)
+    end)
+    if ok then
+        MoveIdleConn = conn
+    else
+        log("anti-afk connect failed: " .. tostring(conn))
+    end
+end
+
+local function MoveAntiFallCheck()
+    if not MoveState.AntiFall then
+        MoveLastSafeCFrame = nil
+        return
+    end
+    if MoveState.Fly then
+        return
+    end
+    local char, hum, root = MoveGetCharacter()
+    if not char or not hum or not root or hum.Health <= 0 then
+        return
+    end
+    local okPhys, pos, vel = pcall(function()
+        return root.Position, root.AssemblyLinearVelocity
+    end)
+    if not okPhys or not pos or not vel then
+        return
+    end
+    local okFloor, floorMat = pcall(function()
+        return hum.FloorMaterial
+    end)
+    local okState, state = pcall(function()
+        return hum:GetState()
+    end)
+    local onGround = okFloor and floorMat ~= nil
+        and floorMat ~= Enum.Material.Air and floorMat ~= Enum.Material.Water
+    local swimming = okState and state == Enum.HumanoidStateType.Swimming
+    if (onGround and pos.Y > -100) or swimming then
+        MoveLastSafeCFrame = root.CFrame
+        return
+    end
+    if MoveLastSafeCFrame then
+        local lastPos = MoveLastSafeCFrame.Position
+        local dy = lastPos.Y - pos.Y
+        if dy > 90 or vel.Y < -320 then
+            local target = MoveLastSafeCFrame + Vector3.new(0, 3, 0)
+            pcall(function()
+                root.CFrame = target
+                root.AssemblyLinearVelocity = Vector3.zero
+                root.AssemblyAngularVelocity = Vector3.zero
+            end)
+            log("movement: anti-fall returned to last safe position")
+        end
+    end
+end
+
+------------------------------------------------------------------------
 -- Infinite jump
 ------------------------------------------------------------------------
 do
@@ -571,6 +643,7 @@ do
             if MoveState.NoClip then
                 MoveForceNoClip()
             end
+            MoveAntiFallCheck()
         end)
     end)
     if okBind then
@@ -589,6 +662,7 @@ do
             if MoveState.NoClip then
                 MoveForceNoClip()
             end
+            MoveAntiFallCheck()
             if MoveState.Fly then
                 MoveFlyStep(dt)
             end
@@ -611,6 +685,15 @@ SKXOnUnload(function()
     MoveState.Fly = false
     MoveState.FlyUpHeld = false
     MoveState.FlyDownHeld = false
+    MoveState.AntiAfk = false
+    MoveState.AntiFall = false
+    MoveLastSafeCFrame = nil
+    if MoveIdleConn then
+        pcall(function()
+            MoveIdleConn:Disconnect()
+        end)
+        MoveIdleConn = nil
+    end
     if MoveJumpConn then
         pcall(function()
             MoveJumpConn:Disconnect()
@@ -683,6 +766,15 @@ if env.SKX then
         SetFly = MoveSetFly,
         ToggleFly = MoveToggleFly,
         SetFlyMultiplier = MoveSetFlyMultiplier,
+        SetAntiAfk = function(on)
+            MoveState.AntiAfk = on == true
+        end,
+        SetAntiFall = function(on)
+            MoveState.AntiFall = on == true
+            if not MoveState.AntiFall then
+                MoveLastSafeCFrame = nil
+            end
+        end,
         SetFlyHook = function(fn)
             FlyGuiRefreshHook = type(fn) == "function" and fn or nil
         end,
@@ -825,6 +917,37 @@ if MoveTab then
         end,
     })
 
+    local AntiAfkToggle = MoveSection:Toggle({
+        Title = L("move_antiafk_toggle"),
+        Desc = L("move_antiafk_desc"),
+        Value = false,
+        Icon = "shield",
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            MoveState.AntiAfk = v == true
+            log("anti-afk: " .. tostring(MoveState.AntiAfk))
+        end,
+    })
+
+    local AntiFallToggle = MoveSection:Toggle({
+        Title = L("move_antifall_toggle"),
+        Desc = L("move_antifall_desc"),
+        Value = false,
+        Icon = "arrow-down",
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            MoveState.AntiFall = v == true
+            if not MoveState.AntiFall then
+                MoveLastSafeCFrame = nil
+            end
+            log("anti-fall: " .. tostring(MoveState.AntiFall))
+        end,
+    })
+
     SKXBindText(function()
         setSectionTitleSafe(FlySection, L("move_flygui_title"))
         FlyPara:SetTitle(L("move_flygui_title"))
@@ -846,5 +969,9 @@ if MoveTab then
         InfJumpToggle:SetDesc(L("move_infjump_desc"))
         NoClipToggle:SetTitle(L("move_noclip_toggle"))
         NoClipToggle:SetDesc(L("move_noclip_desc"))
+        AntiAfkToggle:SetTitle(L("move_antiafk_toggle"))
+        AntiAfkToggle:SetDesc(L("move_antiafk_desc"))
+        AntiFallToggle:SetTitle(L("move_antifall_toggle"))
+        AntiFallToggle:SetDesc(L("move_antifall_desc"))
     end)
 end

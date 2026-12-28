@@ -141,6 +141,15 @@ Quests = {
 - **Rejoin (K)**: `TeleportService:Teleport(game.PlaceId, player)` после `ErrorPrompt` или вручную. `[UNVERIFIED]`
 - **Выбор команды (K)**: `getconnections(ChooseTeam.Container[<Team>].Frame.ViewportFrame.TextButton.MouseButton1Click)`. В этапе 4 используется с фолбэком `CommF_ SetTeam`. `[UNVERIFIED]` (в реализации этапа 4).
 
+## ESP, телепорты и утилиты (этап 6, `src/48_esp.lua`, `49_teleports.lua`, `50_utility.lua`) — `[UNVERIFIED]` в Xeno
+
+- **Teleports (источники)**: `workspace._WorldOrigin.Locations` (24 Part, дубликаты имён: `Skylands` ×3, `Desert` ×2, `Observatory` ×2 — подписи `#2`/`#3` сортируются по позиции X→Z→Y), `workspace.NPCs` (6 на старте: `Marine Leader`, `Marines Boat Dealer` ×2, `Blox Fruit Dealer`, `Pirate Recruiter`, `Sword Dealer`), `workspace._WorldOrigin.EnemySpawns` (153 Part, имена `<Mob> [Lv. N]`, есть `[Boss]`), группировка по имени + средняя позиция. Пути/имена — `[VERIFIED: 2026-12-28, Xeno]` (дамп `SKX_diag_farm.txt`).
+- **Teleports (поведение)** — `[UNVERIFIED]`: мгновенный `root.CFrame = target + (0,4,0)`; tween `TweenService:Create(root, TweenInfo.new(dist/280, Linear), { CFrame = target })` + `BodyVelocity` (`SKX_TP_FLOAT`, MaxForce 1e9) для удержания; квест-гивер — `env.SKX.Farm.PickQuest(level)` → `env.SKX.Farm.FindQuestGiver(entry)` (ищет NPC с `quest`/`giver` в имени или с именем моба из квеста), фолбэк в телепортах — `leader`/`recruiter` + префикс квеста (`MarineQuest` → `marine`), минус `dealer`/`boat`.
+- **ESP** — `[UNVERIFIED]`: `Drawing` есть в Xeno v1.4.0 (`[VERIFIED: 2026-12-28, Xeno]`, дамп `SKX_diag_executor.txt`), но свойства `Drawing.new("Text")` (`Center`, `Outline`, `OutlineColor`, `Size`) и `Camera:WorldToViewportPoint` в Xeno не проверялись; источники меток — `workspace.Enemies` (Humanoid.Health > 0), `Players:GetPlayers()` (кроме LP), фрукты на земле через `env.SKX.Fruits.GroundTools()` (`ToolTip == "Blox Fruit"`).
+- **Anti-AFK / Anti-Fall** — `[UNVERIFIED]`: `LP.Idled` → `VirtualUser:CaptureController(); VirtualUser:ClickButton2(Vector2.new())`; Anti-Fall следит за `Humanoid.FloorMaterial` / `Humanoid:GetState() == Swimming` и `root.AssemblyLinearVelocity.Y`, возвращает на последний безопасный `CFrame + (0,3,0)` при падении > 90 студов или `vel.Y < -320` (вне режима Fly).
+- **FPS Boost / Rejoin / Menu key** — `[UNVERIFIED]`: `settings().Rendering.QualityLevel = Enum.QualityLevel.Level01` (прежнее значение сохраняется и возвращается), `Lighting.GlobalShadows = false`, `setfpscap(n)` (30–360, при выкл — 60), `TeleportService:Teleport(game.PlaceId, LP)`, WindUI `Keybind.Value` опрашивается раз в 0.5 с → `Enum.KeyCode[name]` → `Window:SetToggleKey(keyCode)` (мышиные кнопки отклоняются).
+- **Фарм-дополнения** — `[UNVERIFIED]`: Fast Attack (авто-атака 0.1 с вместо 0.4 с, удар в `KillMob` каждые 0.05 с вместо 0.15 с), Bring Mobs (`CFrame` одноимённых мобов в радиусе 250 студов к цели, `sethiddenproperty(LP, "SimulationRadius", math.huge)`), выбор оружия `Auto`/`Melee`/`Sword`/`Blox Fruit`/`Gun` по `WeaponType`/`ToolTip`.
+
 ## Коды и данные
 
 Данные-фолбэки (этап 4 использует только 17 кодов 2x EXP из `codes.json`; остальное — на этапе 5, пометка `[UNVERIFIED]`, источник в NOTICE):
@@ -157,5 +166,5 @@ Quests = {
 4. Рабочая альтернатива `Modules.Net` (напрямую `require` падает) — нужна для Hitter/RegisterAttack/RegisterHit, если понадобится fast attack.
 5. `player.Data.Stats` — папки `Demon Fruit`, `Defense`, `Melee`, `Gun`, `Sword` подтверждены (`[VERIFIED: 2026-12-28, Xeno]`, дамп фарма); значения внутри папок и приём `AddPoint("Demon Fruit", n)` ещё нет. `player.Data.Stars`/`FruitShards` — не выгружались.
 6. Точки появления фруктов (`workspace.Fruit1`, `_WorldOrigin.FruitSpawns`) и структура `FruitShopAndDealer` для Fruit Sniper.
-7. `Workspace._WorldOrigin.Locations`, `PlayerSpawns`, `BoatSpawns` для телепортов (дамп фарма выгружает `Locations` и `workspace.NPCs` после загрузки острова).
+7. `_WorldOrigin.Locations`, `workspace.NPCs`, `_WorldOrigin.EnemySpawns` подтверждены дампом фарма (`[VERIFIED: 2026-12-28, Xeno]`); `PlayerSpawns`/`BoatSpawns` и поведение телепортов/tween в Xeno ещё не проверялись (этап 6).
 8. Поведение `Window:Destroy()` при повторном запуске (два окна / старый экземпляр).

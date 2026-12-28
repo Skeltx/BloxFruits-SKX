@@ -1,11 +1,11 @@
 --[[
     SKX Hub — Blox Fruits
-    v0.6 (dev) — stage 5: Fruits (Fruit Sniper, auto eat / store)
+    v0.7 (dev) — stage 6: ESP, Teleports, Movement extras, Settings extras
     Fragment 00_boot: services, lifecycle, logger, utils, scheduler, dump helpers.
 ]]
 
-local SKX_VERSION = "v0.6"
-local SKX_STAGE = 5
+local SKX_VERSION = "v0.7"
+local SKX_STAGE = 6
 local SKX_DUMP_PREFIX = "SKX_diag_"
 local SKX_PLACES = {
     [2753915549] = 1,
