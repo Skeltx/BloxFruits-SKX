@@ -1,11 +1,11 @@
 --[[
     SKX Hub — Blox Fruits
-    v0.3 (dev) — stage 2: UI shell, i18n, config, themes
+    v0.4 (dev) — stage 3: movement & combat primitives
     Fragment 00_boot: services, lifecycle, logger, utils, scheduler, dump helpers.
 ]]
 
-local SKX_VERSION = "v0.3"
-local SKX_STAGE = 2
+local SKX_VERSION = "v0.4"
+local SKX_STAGE = 3
 local SKX_DUMP_PREFIX = "SKX_diag_"
 local SKX_PLACES = {
     [2753915549] = 1,

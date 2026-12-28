@@ -1,0 +1,348 @@
+--[[
+    Fragment 45_combat: basic combat primitives for Blox Fruits.
+    - nearest enemy scan via workspace.Enemies (Humanoid + HumanoidRootPart)
+    - tool selection + Humanoid:EquipTool + Tool:Activate()
+    - single attack / auto attack toggle (no movement, no Hitter yet)
+    Status: built, syntax OK, waiting for Xeno verification ([UNVERIFIED]).
+    Hitter (Modules.Net) is NOT used: require(Modules.Net) fails in Xeno (stage 1 dump).
+]]
+
+local CombatState = {
+    AutoAttack = false,
+    Range = 25,
+    Attacks = 0,
+}
+
+local function CombatGetCharacter()
+    local move = env.SKX and env.SKX.Move
+    if move and type(move.GetCharacter) == "function" then
+        return move.GetCharacter()
+    end
+    local char = LP and LP.Character
+    if not char then
+        return nil, nil, nil
+    end
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    local root = char:FindFirstChild("HumanoidRootPart")
+    return char, hum, root
+end
+
+local function CombatGetEnemies()
+    local list = {}
+    local folder = workspace:FindFirstChild("Enemies")
+    if not folder then
+        return list
+    end
+    for _, model in ipairs(folder:GetChildren()) do
+        local ok, hum = pcall(function()
+            return model:FindFirstChildOfClass("Humanoid")
+        end)
+        if ok and hum and hum.Health > 0 then
+            local root = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart
+            if root then
+                list[#list + 1] = {
+                    Model = model,
+                    Humanoid = hum,
+                    Root = root,
+                    Name = model.Name,
+                }
+            end
+        end
+    end
+    return list
+end
+
+local function CombatScanEnemies(range)
+    range = tonumber(range) or CombatState.Range
+    local _, _, root = CombatGetCharacter()
+    if not root then
+        return 0, nil
+    end
+    local pos = root.Position
+    local count = 0
+    local nearest, nearestDist = nil, math.huge
+    for _, enemy in ipairs(CombatGetEnemies()) do
+        local ok, dist = pcall(function()
+            return (enemy.Root.Position - pos).Magnitude
+        end)
+        if ok and type(dist) == "number" and dist <= range then
+            count = count + 1
+            if dist < nearestDist then
+                nearestDist = dist
+                nearest = enemy
+                enemy.Distance = dist
+            end
+        end
+    end
+    return count, nearest
+end
+
+local CombatToolPriority = {
+    ["Sword"] = 5,
+    ["Melee"] = 4,
+    ["Blox Fruit"] = 3,
+    ["Gun"] = 2,
+}
+
+local function CombatToolKind(tool)
+    local ok, kind = pcall(function()
+        local attr = tool:GetAttribute("WeaponType") or tool:GetAttribute("ToolTip")
+        if attr ~= nil then
+            return attr
+        end
+        return tool.ToolTip
+    end)
+    if ok and type(kind) == "string" then
+        return kind
+    end
+    return ""
+end
+
+local function CombatPickTool()
+    local char = CombatGetCharacter()
+    if not char then
+        return nil
+    end
+    local equipped = char:FindFirstChildOfClass("Tool")
+    if equipped then
+        return equipped
+    end
+    local best, bestScore = nil, -1
+    local backpack = LP and LP:FindFirstChild("Backpack")
+    if backpack then
+        for _, tool in ipairs(backpack:GetChildren()) do
+            if tool:IsA("Tool") then
+                local score = CombatToolPriority[CombatToolKind(tool)] or 1
+                if score > bestScore then
+                    best, bestScore = tool, score
+                end
+            end
+        end
+    end
+    return best
+end
+
+local function CombatFace(root, targetPos)
+    if not root or not targetPos then
+        return
+    end
+    local p = root.Position
+    local flat = Vector3.new(targetPos.X, p.Y, targetPos.Z)
+    if (flat - p).Magnitude < 0.1 then
+        return
+    end
+    pcall(function()
+        root.CFrame = CFrame.lookAt(p, flat)
+    end)
+end
+
+local function CombatAttackTool(tool, hum)
+    if not tool then
+        return false, "no_tool"
+    end
+    if not hum then
+        return false, "no_char"
+    end
+    local char = hum.Parent
+    if tool.Parent ~= char then
+        local okEquip, equipErr = pcall(function()
+            hum:EquipTool(tool)
+        end)
+        if not okEquip then
+            return false, "equip failed: " .. tostring(equipErr)
+        end
+    end
+    local okActivate, activateErr = pcall(function()
+        tool:Activate()
+    end)
+    if not okActivate then
+        return false, tostring(activateErr)
+    end
+    return true, tool.Name
+end
+
+local function CombatAttackNearest(range)
+    local char, hum, root = CombatGetCharacter()
+    if not char or not hum or not root then
+        return false, "no_char"
+    end
+    range = tonumber(range) or CombatState.Range
+    local _, enemy = CombatScanEnemies(range)
+    if not enemy then
+        return false, "no_enemy", range
+    end
+    local tool = CombatPickTool()
+    if not tool then
+        return false, "no_tool"
+    end
+    CombatFace(root, enemy.Root.Position)
+    local ok, toolName = CombatAttackTool(tool, hum)
+    if not ok then
+        return false, toolName
+    end
+    CombatState.Attacks = CombatState.Attacks + 1
+    return true, enemy.Name, toolName, enemy.Distance or 0
+end
+
+SKXEvery(0.4, function()
+    if not alive() or not CombatState.AutoAttack then
+        return
+    end
+    CombatAttackNearest(CombatState.Range)
+end, { Name = "combat_auto_attack" })
+
+if env.SKX then
+    env.SKX.Combat = {
+        State = CombatState,
+        GetCharacter = CombatGetCharacter,
+        GetEnemies = CombatGetEnemies,
+        ScanEnemies = CombatScanEnemies,
+        PickTool = CombatPickTool,
+        ToolKind = CombatToolKind,
+        AttackNearest = CombatAttackNearest,
+        SetAutoAttack = function(on)
+            CombatState.AutoAttack = on == true
+        end,
+    }
+end
+
+------------------------------------------------------------------------
+-- Combat section on the Farm tab
+------------------------------------------------------------------------
+local CombatStatusPara
+local CombatRefreshStatus
+
+local FarmTab = env.SKX and env.SKX.Tabs and env.SKX.Tabs.Farm
+if FarmTab then
+    local CombatSection = FarmTab:Section({
+        Title = L("combat_section_title"),
+        Icon = "skull",
+        Box = true,
+        BoxBorder = true,
+        Opened = true,
+    })
+
+    local CombatTipPara = CombatSection:Paragraph({
+        Title = L("combat_tip_title"),
+        Desc = L("combat_tip_desc"),
+    })
+
+    local CombatAutoToggle = CombatSection:Toggle({
+        Title = L("combat_auto_toggle"),
+        Desc = L("combat_auto_desc"),
+        Value = false,
+        Icon = "mouse-pointer-click",
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            CombatState.AutoAttack = v == true
+            log("auto attack: " .. tostring(CombatState.AutoAttack))
+        end,
+    })
+
+    local CombatRangeSlider = CombatSection:Slider({
+        Title = L("combat_range_slider"),
+        Desc = L("combat_range_slider_desc"),
+        Value = { Min = 5, Max = 60, Default = 25 },
+        Step = 1,
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            CombatState.Range = tonumber(v) or CombatState.Range
+            if CombatRefreshStatus then
+                CombatRefreshStatus()
+            end
+        end,
+    })
+
+    local CombatAttackBtn = CombatSection:Button({
+        Title = L("combat_attack_btn"),
+        Desc = L("combat_attack_btn_desc"),
+        Icon = "mouse-pointer-click",
+        Callback = function()
+            if not alive() then
+                return
+            end
+            local ok, a, b, c = CombatAttackNearest(CombatState.Range)
+            if ok then
+                log(("attack nearest: %s with %s (%.1f)"):format(tostring(a), tostring(b), tonumber(c) or 0))
+                pcall(function()
+                    WindUI:Notify({
+                        Title = L("combat_notify_title"),
+                        Content = L("combat_attacked_tpl", tostring(a), tostring(b), tonumber(c) or 0),
+                        Duration = 3,
+                        Icon = "mouse-pointer-click",
+                    })
+                end)
+            else
+                local msg
+                if a == "no_enemy" then
+                    msg = L("combat_no_enemy", tonumber(b) or CombatState.Range)
+                elseif a == "no_tool" then
+                    msg = L("combat_no_tool")
+                elseif a == "no_char" then
+                    msg = L("combat_no_char")
+                else
+                    msg = L("combat_attack_error", tostring(b or a))
+                end
+                log("attack nearest failed: " .. msg)
+                pcall(function()
+                    WindUI:Notify({
+                        Title = L("combat_notify_title"),
+                        Content = msg,
+                        Duration = 4,
+                        Icon = "x",
+                    })
+                end)
+            end
+            if CombatRefreshStatus then
+                CombatRefreshStatus()
+            end
+        end,
+    })
+
+    CombatStatusPara = CombatSection:Paragraph({
+        Title = L("combat_status_title"),
+        Desc = "",
+    })
+
+    CombatRefreshStatus = function()
+        if not CombatStatusPara then
+            return
+        end
+        local tool = CombatPickTool()
+        local toolName = tool and tool.Name or L("combat_none")
+        local count, nearest = CombatScanEnemies(CombatState.Range)
+        local nearestName = nearest and nearest.Name or L("combat_none")
+        pcall(function()
+            CombatStatusPara:SetTitle(L("combat_status_title"))
+            CombatStatusPara:SetDesc(L("combat_status_tpl", toolName, count, nearestName))
+        end)
+    end
+
+    SKXEvery(1, function()
+        if not alive() then
+            return
+        end
+        if CombatRefreshStatus then
+            CombatRefreshStatus()
+        end
+    end, { Name = "combat_status" })
+
+    SKXBindText(function()
+        setSectionTitleSafe(CombatSection, L("combat_section_title"))
+        CombatTipPara:SetTitle(L("combat_tip_title"))
+        CombatTipPara:SetDesc(L("combat_tip_desc"))
+        CombatAutoToggle:SetTitle(L("combat_auto_toggle"))
+        CombatAutoToggle:SetDesc(L("combat_auto_desc"))
+        CombatRangeSlider:SetTitle(L("combat_range_slider"))
+        CombatRangeSlider:SetDesc(L("combat_range_slider_desc"))
+        CombatAttackBtn:SetTitle(L("combat_attack_btn"))
+        CombatAttackBtn:SetDesc(L("combat_attack_btn_desc"))
+        if CombatRefreshStatus then
+            CombatRefreshStatus()
+        end
+    end)
+end

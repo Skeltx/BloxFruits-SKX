@@ -108,6 +108,7 @@ Quests = {
 - **Bring mobs (Q)**: для мобов с `isnetworkowner(root)` лерпить `HumanoidRootPart.CFrame` к точке притяжения
   в `RunService.Heartbeat`; в K — `mr.CFrame = target.CFrame` + `sethiddenproperty(player, "SimulationRadius", math.huge)`. `[UNVERIFIED]`
 - **Удержание у моба (K)**: `root.CFrame = mr.CFrame * CFrame.new(0, HoverHeight, 0) * CFrame.Angles(math.rad(-90), 0, 0)`. `[UNVERIFIED]`
+- **Реализация этапа 3 (`src/45_combat.lua`)**: сканирование `workspace.Enemies` (модель с `Humanoid` `Health > 0` и `HumanoidRootPart`/`PrimaryPart`), `CFrame.lookAt` к цели, `Humanoid:EquipTool(tool)` + `Tool:Activate()`. Hitter/`Modules.Net` не используется. Статус в игре — `[UNVERIFIED]`.
 
 ## Движение и утилиты
 

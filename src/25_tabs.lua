@@ -62,26 +62,27 @@ local FeatureTabs = {
     {
         key = "movement",
         icon = "wind",
-        descKey = "tab_movement_soon",
     },
 }
 
 for _, item in ipairs(FeatureTabs) do
     local tab = Window:Tab({ Title = L("tab_" .. item.key), Icon = item.icon })
-    local section = tab:Section({
-        Title = L("soon_title"),
-        Icon = item.icon,
-        Box = true,
-        BoxBorder = true,
-        Opened = true,
-    })
-    local paragraph = section:Paragraph({
-        Title = L("soon_title"),
-        Desc = L(item.descKey),
-    })
     item.tab = tab
-    item.section = section
-    item.paragraph = paragraph
+    if item.descKey then
+        local section = tab:Section({
+            Title = L("soon_title"),
+            Icon = item.icon,
+            Box = true,
+            BoxBorder = true,
+            Opened = true,
+        })
+        local paragraph = section:Paragraph({
+            Title = L("soon_title"),
+            Desc = L(item.descKey),
+        })
+        item.section = section
+        item.paragraph = paragraph
+    end
 end
 
 ------------------------------------------------------------------------
@@ -290,9 +291,11 @@ end
 SKXBindText(function()
     for _, item in ipairs(FeatureTabs) do
         SKXSetTabTitle(item.tab, L("tab_" .. item.key))
-        setSectionTitleSafe(item.section, L("soon_title"))
-        item.paragraph:SetTitle(L("soon_title"))
-        item.paragraph:SetDesc(L(item.descKey))
+        if item.section and item.paragraph then
+            setSectionTitleSafe(item.section, L("soon_title"))
+            item.paragraph:SetTitle(L("soon_title"))
+            item.paragraph:SetDesc(L(item.descKey))
+        end
     end
 
     SKXSetTabTitle(SettingsTab, L("tab_settings"))

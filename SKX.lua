@@ -4,12 +4,12 @@
 -- ==================== 00_boot.lua ====================
 --[[
     SKX Hub — Blox Fruits
-    v0.3 (dev) — stage 2: UI shell, i18n, config, themes
+    v0.4 (dev) — stage 3: movement & combat primitives
     Fragment 00_boot: services, lifecycle, logger, utils, scheduler, dump helpers.
 ]]
 
-local SKX_VERSION = "v0.3"
-local SKX_STAGE = 2
+local SKX_VERSION = "v0.4"
+local SKX_STAGE = 3
 local SKX_DUMP_PREFIX = "SKX_diag_"
 local SKX_PLACES = {
     [2753915549] = 1,
@@ -496,6 +496,43 @@ local SKX_STRINGS = {
         tab_esp_soon = "ESP мобов, фруктов, NPC и игроков — этап 6.",
         tab_teleports_soon = "Телепорты по островам и точкам — этап 6.",
         tab_movement_soon = "Fly, скорость, прыжок и no-clip — этап 3.",
+        move_section_title = "Движение",
+        move_tip_title = "Управление полётом",
+        move_tip_desc = "Fly: WASD — движение, Space — вверх, LeftCtrl — вниз. Окно хаба скрывается/показывается RightCtrl.",
+        move_speed_toggle = "Ускорение ходьбы",
+        move_speed_toggle_desc = "Включает изменённую скорость ходьбы (WalkSpeed).",
+        move_speed_slider = "Скорость ходьбы",
+        move_speed_slider_desc = "Значение WalkSpeed, пока тумблер включён.",
+        move_jump_toggle = "Усиленный прыжок",
+        move_jump_toggle_desc = "Включает изменённую силу прыжка (JumpPower).",
+        move_jump_slider = "Сила прыжка",
+        move_jump_slider_desc = "Значение JumpPower, пока тумблер включён.",
+        move_infjump_toggle = "Бесконечный прыжок",
+        move_infjump_desc = "Позволяет прыгать в воздухе (повторный прыжок по Space).",
+        move_noclip_toggle = "No-Clip",
+        move_noclip_desc = "Персонаж проходит сквозь стены и объекты.",
+        move_fly_toggle = "Fly (полёт)",
+        move_fly_toggle_desc = "Полёт по камере: WASD, Space вверх, LeftCtrl вниз.",
+        move_fly_slider = "Скорость полёта",
+        move_fly_slider_desc = "Скорость перемещения в режиме Fly.",
+        combat_section_title = "Бой — базовые примитивы",
+        combat_tip_title = "Авто-удар",
+        combat_tip_desc = "Бьёт ближайшего моба в радиусе выбранным инструментом (Tool:Activate). Персонаж не двигается.",
+        combat_auto_toggle = "Авто-удар по ближайшему",
+        combat_auto_desc = "Каждые 0.4 с атакует ближайшего моба в радиусе.",
+        combat_range_slider = "Радиус боя",
+        combat_range_slider_desc = "Дистанция поиска мобов (студы).",
+        combat_attack_btn = "Ударить ближайшего",
+        combat_attack_btn_desc = "Разовый удар по ближайшему мобу в радиусе.",
+        combat_status_title = "Статус боя",
+        combat_status_tpl = "Инструмент: %s | Мобов рядом: %d | Ближайший: %s",
+        combat_none = "нет",
+        combat_no_enemy = "Нет мобов в радиусе %d",
+        combat_no_tool = "Нет инструмента для атаки",
+        combat_no_char = "Персонаж не найден",
+        combat_attack_error = "Не удалось ударить: %s",
+        combat_attacked_tpl = "%s — %s (%.1f ст.)",
+        combat_notify_title = "Бой",
         settings_interface_title = "Интерфейс",
         settings_lang_title = "Язык интерфейса",
         settings_lang_desc = "Сейчас: %s. Нажми, чтобы переключить RU / EN.",
@@ -586,6 +623,43 @@ local SKX_STRINGS = {
         tab_esp_soon = "ESP for enemies, fruits, NPCs and players — stage 6.",
         tab_teleports_soon = "Island and point teleports — stage 6.",
         tab_movement_soon = "Fly, speed, jump and no-clip — stage 3.",
+        move_section_title = "Movement",
+        move_tip_title = "Fly controls",
+        move_tip_desc = "Fly: WASD to move, Space up, LeftCtrl down. Toggle hub window with RightCtrl.",
+        move_speed_toggle = "Walk speed boost",
+        move_speed_toggle_desc = "Enables custom walk speed (WalkSpeed).",
+        move_speed_slider = "Walk speed",
+        move_speed_slider_desc = "WalkSpeed value while the toggle is on.",
+        move_jump_toggle = "Jump power boost",
+        move_jump_toggle_desc = "Enables custom jump power (JumpPower).",
+        move_jump_slider = "Jump power",
+        move_jump_slider_desc = "JumpPower value while the toggle is on.",
+        move_infjump_toggle = "Infinite jump",
+        move_infjump_desc = "Lets you jump in mid-air (press Space again).",
+        move_noclip_toggle = "No-Clip",
+        move_noclip_desc = "Character passes through walls and objects.",
+        move_fly_toggle = "Fly",
+        move_fly_toggle_desc = "Camera-relative flight: WASD, Space up, LeftCtrl down.",
+        move_fly_slider = "Fly speed",
+        move_fly_slider_desc = "Movement speed in Fly mode.",
+        combat_section_title = "Combat — basic primitives",
+        combat_tip_title = "Auto attack",
+        combat_tip_desc = "Hits the nearest mob in range with the selected tool (Tool:Activate). The character does not move.",
+        combat_auto_toggle = "Auto attack nearest",
+        combat_auto_desc = "Attacks the nearest mob in range every 0.4 s.",
+        combat_range_slider = "Combat range",
+        combat_range_slider_desc = "Mob search distance (studs).",
+        combat_attack_btn = "Attack nearest",
+        combat_attack_btn_desc = "Single attack on the nearest mob in range.",
+        combat_status_title = "Combat status",
+        combat_status_tpl = "Tool: %s | Mobs in range: %d | Nearest: %s",
+        combat_none = "none",
+        combat_no_enemy = "No mobs within %d",
+        combat_no_tool = "No attack tool",
+        combat_no_char = "Character not found",
+        combat_attack_error = "Attack failed: %s",
+        combat_attacked_tpl = "%s — %s (%.1f studs)",
+        combat_notify_title = "Combat",
         settings_interface_title = "Interface",
         settings_lang_title = "Interface language",
         settings_lang_desc = "Current: %s. Click to switch RU / EN.",
@@ -1033,26 +1107,27 @@ local FeatureTabs = {
     {
         key = "movement",
         icon = "wind",
-        descKey = "tab_movement_soon",
     },
 }
 
 for _, item in ipairs(FeatureTabs) do
     local tab = Window:Tab({ Title = L("tab_" .. item.key), Icon = item.icon })
-    local section = tab:Section({
-        Title = L("soon_title"),
-        Icon = item.icon,
-        Box = true,
-        BoxBorder = true,
-        Opened = true,
-    })
-    local paragraph = section:Paragraph({
-        Title = L("soon_title"),
-        Desc = L(item.descKey),
-    })
     item.tab = tab
-    item.section = section
-    item.paragraph = paragraph
+    if item.descKey then
+        local section = tab:Section({
+            Title = L("soon_title"),
+            Icon = item.icon,
+            Box = true,
+            BoxBorder = true,
+            Opened = true,
+        })
+        local paragraph = section:Paragraph({
+            Title = L("soon_title"),
+            Desc = L(item.descKey),
+        })
+        item.section = section
+        item.paragraph = paragraph
+    end
 end
 
 ------------------------------------------------------------------------
@@ -1261,9 +1336,11 @@ end
 SKXBindText(function()
     for _, item in ipairs(FeatureTabs) do
         SKXSetTabTitle(item.tab, L("tab_" .. item.key))
-        setSectionTitleSafe(item.section, L("soon_title"))
-        item.paragraph:SetTitle(L("soon_title"))
-        item.paragraph:SetDesc(L(item.descKey))
+        if item.section and item.paragraph then
+            setSectionTitleSafe(item.section, L("soon_title"))
+            item.paragraph:SetTitle(L("soon_title"))
+            item.paragraph:SetDesc(L(item.descKey))
+        end
     end
 
     SKXSetTabTitle(SettingsTab, L("tab_settings"))
@@ -2466,5 +2543,840 @@ if env.SKX then
         end,
         Files = { FILE_EXECUTOR, FILE_GAME, FILE_QUESTS, FILE_WORLD, FILE_ERROR },
     }
+end
+
+-- ==================== 40_movement.lua ====================
+--[[
+    Fragment 40_movement: client-side movement features + Movement tab.
+    Features: WalkSpeed, JumpPower, Infinite Jump, No-Clip, Fly.
+    Status: built, syntax OK, waiting for Xeno verification ([UNVERIFIED]).
+]]
+
+local MoveState = {
+    SpeedOn = false,
+    SpeedValue = 60,
+    JumpOn = false,
+    JumpValue = 100,
+    InfJump = false,
+    NoClip = false,
+    Fly = false,
+    FlySpeed = 100,
+}
+
+local MoveOriginals = {
+    Speed = setmetatable({}, { __mode = "k" }),
+    Jump = setmetatable({}, { __mode = "k" }),
+}
+
+local function MoveGetCharacter()
+    local char = LP and LP.Character
+    if not char then
+        local chars = workspace:FindFirstChild("Characters")
+        char = chars and chars:FindFirstChild(LP and LP.Name or "")
+    end
+    if not char then
+        return nil, nil, nil
+    end
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    local root = char:FindFirstChild("HumanoidRootPart")
+    if not root and char.PrimaryPart then
+        root = char.PrimaryPart
+    end
+    return char, hum, root
+end
+
+local function MoveApplySpeed()
+    local _, hum = MoveGetCharacter()
+    if not hum then
+        return
+    end
+    if MoveState.SpeedOn then
+        if MoveOriginals.Speed[hum] == nil then
+            MoveOriginals.Speed[hum] = hum.WalkSpeed
+        end
+        local target = MoveState.SpeedValue
+        if math.abs(hum.WalkSpeed - target) > 0.01 then
+            pcall(function()
+                hum.WalkSpeed = target
+            end)
+        end
+    else
+        local saved = MoveOriginals.Speed[hum]
+        if saved ~= nil then
+            MoveOriginals.Speed[hum] = nil
+            pcall(function()
+                hum.WalkSpeed = saved
+            end)
+        end
+    end
+end
+
+local function MoveSetSpeed(on)
+    MoveState.SpeedOn = on == true
+    MoveApplySpeed()
+end
+
+local function MoveApplyJump()
+    local _, hum = MoveGetCharacter()
+    if not hum then
+        return
+    end
+    if MoveState.JumpOn then
+        if MoveOriginals.Jump[hum] == nil then
+            MoveOriginals.Jump[hum] = {
+                UseJumpPower = hum.UseJumpPower,
+                JumpPower = hum.JumpPower,
+            }
+        end
+        pcall(function()
+            hum.UseJumpPower = true
+            if math.abs(hum.JumpPower - MoveState.JumpValue) > 0.01 then
+                hum.JumpPower = MoveState.JumpValue
+            end
+        end)
+    else
+        local saved = MoveOriginals.Jump[hum]
+        if saved ~= nil then
+            MoveOriginals.Jump[hum] = nil
+            pcall(function()
+                hum.UseJumpPower = saved.UseJumpPower
+                hum.JumpPower = saved.JumpPower
+            end)
+        end
+    end
+end
+
+local function MoveSetJump(on)
+    MoveState.JumpOn = on == true
+    MoveApplyJump()
+end
+
+local function MoveSetNoClip(on)
+    MoveState.NoClip = on == true
+    if not MoveState.NoClip then
+        local char = MoveGetCharacter()
+        if char then
+            for _, d in ipairs(char:GetDescendants()) do
+                if d:IsA("BasePart") then
+                    pcall(function()
+                        d.CanCollide = true
+                    end)
+                end
+            end
+        end
+    end
+end
+
+local function MoveApplyNoClip()
+    if not MoveState.NoClip then
+        return
+    end
+    local char = MoveGetCharacter()
+    if not char then
+        return
+    end
+    for _, d in ipairs(char:GetDescendants()) do
+        if d:IsA("BasePart") and d.CanCollide then
+            pcall(function()
+                d.CanCollide = false
+            end)
+        end
+    end
+end
+
+local function MoveStopRoot(root)
+    if not root then
+        return
+    end
+    pcall(function()
+        root.AssemblyLinearVelocity = Vector3.zero
+        root.AssemblyAngularVelocity = Vector3.zero
+    end)
+end
+
+local function MoveSetFly(on)
+    MoveState.Fly = on == true
+    local _, hum, root = MoveGetCharacter()
+    if hum then
+        pcall(function()
+            hum.PlatformStand = MoveState.Fly
+        end)
+    end
+    if MoveState.Fly then
+        MoveStopRoot(root)
+    end
+end
+
+local function MoveFlyStep(dt)
+    if not MoveState.Fly then
+        return
+    end
+    local _, hum, root = MoveGetCharacter()
+    if not hum or not root then
+        return
+    end
+    if not hum.PlatformStand then
+        pcall(function()
+            hum.PlatformStand = true
+        end)
+    end
+    local move = Vector3.zero
+    local cam = workspace.CurrentCamera
+    if cam then
+        local look = cam.CFrame.LookVector
+        local right = cam.CFrame.RightVector
+        local flatLook = Vector3.new(look.X, 0, look.Z)
+        local flatRight = Vector3.new(right.X, 0, right.Z)
+        if flatLook.Magnitude > 0.001 then
+            flatLook = flatLook.Unit
+        else
+            flatLook = Vector3.new(0, 0, -1)
+        end
+        if flatRight.Magnitude > 0.001 then
+            flatRight = flatRight.Unit
+        end
+        if UserInputService:IsKeyDown(Enum.KeyCode.W) then
+            move = move + flatLook
+        end
+        if UserInputService:IsKeyDown(Enum.KeyCode.S) then
+            move = move - flatLook
+        end
+        if UserInputService:IsKeyDown(Enum.KeyCode.D) then
+            move = move + flatRight
+        end
+        if UserInputService:IsKeyDown(Enum.KeyCode.A) then
+            move = move - flatRight
+        end
+    end
+    if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+        move = move + Vector3.new(0, 1, 0)
+    end
+    if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then
+        move = move - Vector3.new(0, 1, 0)
+    end
+    if move.Magnitude > 0 then
+        local delta = move.Unit * MoveState.FlySpeed * dt
+        pcall(function()
+            root.CFrame = root.CFrame + delta
+        end)
+    end
+    MoveStopRoot(root)
+end
+
+SKXEvery(0.01, function(dt)
+    if not alive() then
+        return
+    end
+    MoveFlyStep(dt)
+end, { Name = "move_fly" })
+
+SKXEvery(0.1, function()
+    if not alive() then
+        return
+    end
+    MoveApplySpeed()
+    MoveApplyJump()
+    MoveApplyNoClip()
+end, { Name = "move_apply" })
+
+local MoveJumpConn = nil
+do
+    local ok, conn = pcall(function()
+        return UserInputService.JumpRequest:Connect(function()
+            if not alive() or not MoveState.InfJump or MoveState.Fly then
+                return
+            end
+            local _, hum, root = MoveGetCharacter()
+            if not hum or not root then
+                return
+            end
+            pcall(function()
+                local v = root.AssemblyLinearVelocity
+                local jumpV = math.max(tonumber(hum.JumpPower) or 50, 50)
+                root.AssemblyLinearVelocity = Vector3.new(v.X, jumpV, v.Z)
+                hum:ChangeState(Enum.HumanoidStateType.Jumping)
+            end)
+        end)
+    end)
+    if ok then
+        MoveJumpConn = conn
+    else
+        log("inf jump connect failed: " .. tostring(conn))
+    end
+end
+
+SKXOnUnload(function()
+    local wasSpeed = MoveState.SpeedOn
+    local wasJump = MoveState.JumpOn
+    local wasNoClip = MoveState.NoClip
+    MoveState.SpeedOn = false
+    MoveState.JumpOn = false
+    MoveState.InfJump = false
+    MoveState.NoClip = false
+    MoveState.Fly = false
+    if MoveJumpConn then
+        pcall(function()
+            MoveJumpConn:Disconnect()
+        end)
+        MoveJumpConn = nil
+    end
+    local char, hum, root = MoveGetCharacter()
+    if hum then
+        pcall(function()
+            hum.PlatformStand = false
+            if wasSpeed then
+                local savedSpeed = MoveOriginals.Speed[hum]
+                hum.WalkSpeed = savedSpeed ~= nil and savedSpeed or 16
+            end
+            if wasJump then
+                local savedJump = MoveOriginals.Jump[hum]
+                if savedJump then
+                    hum.UseJumpPower = savedJump.UseJumpPower
+                    hum.JumpPower = savedJump.JumpPower
+                else
+                    hum.JumpPower = 50
+                end
+            end
+            MoveOriginals.Speed[hum] = nil
+            MoveOriginals.Jump[hum] = nil
+        end)
+    end
+    if wasNoClip and char then
+        for _, d in ipairs(char:GetDescendants()) do
+            if d:IsA("BasePart") then
+                pcall(function()
+                    d.CanCollide = true
+                end)
+            end
+        end
+    end
+    if root then
+        MoveStopRoot(root)
+    end
+end)
+
+if env.SKX then
+    env.SKX.Move = {
+        State = MoveState,
+        GetCharacter = MoveGetCharacter,
+        ApplyAll = function()
+            MoveApplySpeed()
+            MoveApplyJump()
+            MoveApplyNoClip()
+        end,
+        SetSpeed = MoveSetSpeed,
+        SetJump = MoveSetJump,
+        SetInfJump = function(on)
+            MoveState.InfJump = on == true
+        end,
+        SetNoClip = MoveSetNoClip,
+        SetFly = MoveSetFly,
+    }
+end
+
+------------------------------------------------------------------------
+-- Movement tab UI
+------------------------------------------------------------------------
+local MoveTab = env.SKX and env.SKX.Tabs and env.SKX.Tabs.Movement
+if MoveTab then
+    local MoveSection = MoveTab:Section({
+        Title = L("move_section_title"),
+        Icon = "wind",
+        Box = true,
+        BoxBorder = true,
+        Opened = true,
+    })
+
+    local MoveTipPara = MoveSection:Paragraph({
+        Title = L("move_tip_title"),
+        Desc = L("move_tip_desc"),
+    })
+
+    local SpeedToggle = MoveSection:Toggle({
+        Title = L("move_speed_toggle"),
+        Desc = L("move_speed_toggle_desc"),
+        Value = false,
+        Icon = "move",
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            MoveSetSpeed(v == true)
+            log(("walkspeed: %s (%s)"):format(tostring(MoveState.SpeedOn), tostring(MoveState.SpeedValue)))
+        end,
+    })
+
+    local SpeedSlider = MoveSection:Slider({
+        Title = L("move_speed_slider"),
+        Desc = L("move_speed_slider_desc"),
+        Value = { Min = 16, Max = 300, Default = 60 },
+        Step = 1,
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            MoveState.SpeedValue = tonumber(v) or MoveState.SpeedValue
+            if MoveState.SpeedOn then
+                MoveApplySpeed()
+            end
+        end,
+    })
+
+    local JumpToggle = MoveSection:Toggle({
+        Title = L("move_jump_toggle"),
+        Desc = L("move_jump_toggle_desc"),
+        Value = false,
+        Icon = "move",
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            MoveSetJump(v == true)
+            log(("jumppower: %s (%s)"):format(tostring(MoveState.JumpOn), tostring(MoveState.JumpValue)))
+        end,
+    })
+
+    local JumpSlider = MoveSection:Slider({
+        Title = L("move_jump_slider"),
+        Desc = L("move_jump_slider_desc"),
+        Value = { Min = 50, Max = 500, Default = 100 },
+        Step = 5,
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            MoveState.JumpValue = tonumber(v) or MoveState.JumpValue
+            if MoveState.JumpOn then
+                MoveApplyJump()
+            end
+        end,
+    })
+
+    local InfJumpToggle = MoveSection:Toggle({
+        Title = L("move_infjump_toggle"),
+        Desc = L("move_infjump_desc"),
+        Value = false,
+        Icon = "refresh-cw",
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            MoveState.InfJump = v == true
+            log("inf jump: " .. tostring(MoveState.InfJump))
+        end,
+    })
+
+    local NoClipToggle = MoveSection:Toggle({
+        Title = L("move_noclip_toggle"),
+        Desc = L("move_noclip_desc"),
+        Value = false,
+        Icon = "compass",
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            MoveSetNoClip(v == true)
+            log("noclip: " .. tostring(MoveState.NoClip))
+        end,
+    })
+
+    local FlyToggle = MoveSection:Toggle({
+        Title = L("move_fly_toggle"),
+        Desc = L("move_fly_toggle_desc"),
+        Value = false,
+        Icon = "wind",
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            MoveSetFly(v == true)
+            log("fly: " .. tostring(MoveState.Fly))
+        end,
+    })
+
+    local FlySlider = MoveSection:Slider({
+        Title = L("move_fly_slider"),
+        Desc = L("move_fly_slider_desc"),
+        Value = { Min = 25, Max = 300, Default = 100 },
+        Step = 5,
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            MoveState.FlySpeed = tonumber(v) or MoveState.FlySpeed
+        end,
+    })
+
+    SKXBindText(function()
+        setSectionTitleSafe(MoveSection, L("move_section_title"))
+        MoveTipPara:SetTitle(L("move_tip_title"))
+        MoveTipPara:SetDesc(L("move_tip_desc"))
+        SpeedToggle:SetTitle(L("move_speed_toggle"))
+        SpeedToggle:SetDesc(L("move_speed_toggle_desc"))
+        SpeedSlider:SetTitle(L("move_speed_slider"))
+        SpeedSlider:SetDesc(L("move_speed_slider_desc"))
+        JumpToggle:SetTitle(L("move_jump_toggle"))
+        JumpToggle:SetDesc(L("move_jump_toggle_desc"))
+        JumpSlider:SetTitle(L("move_jump_slider"))
+        JumpSlider:SetDesc(L("move_jump_slider_desc"))
+        InfJumpToggle:SetTitle(L("move_infjump_toggle"))
+        InfJumpToggle:SetDesc(L("move_infjump_desc"))
+        NoClipToggle:SetTitle(L("move_noclip_toggle"))
+        NoClipToggle:SetDesc(L("move_noclip_desc"))
+        FlyToggle:SetTitle(L("move_fly_toggle"))
+        FlyToggle:SetDesc(L("move_fly_toggle_desc"))
+        FlySlider:SetTitle(L("move_fly_slider"))
+        FlySlider:SetDesc(L("move_fly_slider_desc"))
+    end)
+end
+
+-- ==================== 45_combat.lua ====================
+--[[
+    Fragment 45_combat: basic combat primitives for Blox Fruits.
+    - nearest enemy scan via workspace.Enemies (Humanoid + HumanoidRootPart)
+    - tool selection + Humanoid:EquipTool + Tool:Activate()
+    - single attack / auto attack toggle (no movement, no Hitter yet)
+    Status: built, syntax OK, waiting for Xeno verification ([UNVERIFIED]).
+    Hitter (Modules.Net) is NOT used: require(Modules.Net) fails in Xeno (stage 1 dump).
+]]
+
+local CombatState = {
+    AutoAttack = false,
+    Range = 25,
+    Attacks = 0,
+}
+
+local function CombatGetCharacter()
+    local move = env.SKX and env.SKX.Move
+    if move and type(move.GetCharacter) == "function" then
+        return move.GetCharacter()
+    end
+    local char = LP and LP.Character
+    if not char then
+        return nil, nil, nil
+    end
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    local root = char:FindFirstChild("HumanoidRootPart")
+    return char, hum, root
+end
+
+local function CombatGetEnemies()
+    local list = {}
+    local folder = workspace:FindFirstChild("Enemies")
+    if not folder then
+        return list
+    end
+    for _, model in ipairs(folder:GetChildren()) do
+        local ok, hum = pcall(function()
+            return model:FindFirstChildOfClass("Humanoid")
+        end)
+        if ok and hum and hum.Health > 0 then
+            local root = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart
+            if root then
+                list[#list + 1] = {
+                    Model = model,
+                    Humanoid = hum,
+                    Root = root,
+                    Name = model.Name,
+                }
+            end
+        end
+    end
+    return list
+end
+
+local function CombatScanEnemies(range)
+    range = tonumber(range) or CombatState.Range
+    local _, _, root = CombatGetCharacter()
+    if not root then
+        return 0, nil
+    end
+    local pos = root.Position
+    local count = 0
+    local nearest, nearestDist = nil, math.huge
+    for _, enemy in ipairs(CombatGetEnemies()) do
+        local ok, dist = pcall(function()
+            return (enemy.Root.Position - pos).Magnitude
+        end)
+        if ok and type(dist) == "number" and dist <= range then
+            count = count + 1
+            if dist < nearestDist then
+                nearestDist = dist
+                nearest = enemy
+                enemy.Distance = dist
+            end
+        end
+    end
+    return count, nearest
+end
+
+local CombatToolPriority = {
+    ["Sword"] = 5,
+    ["Melee"] = 4,
+    ["Blox Fruit"] = 3,
+    ["Gun"] = 2,
+}
+
+local function CombatToolKind(tool)
+    local ok, kind = pcall(function()
+        local attr = tool:GetAttribute("WeaponType") or tool:GetAttribute("ToolTip")
+        if attr ~= nil then
+            return attr
+        end
+        return tool.ToolTip
+    end)
+    if ok and type(kind) == "string" then
+        return kind
+    end
+    return ""
+end
+
+local function CombatPickTool()
+    local char = CombatGetCharacter()
+    if not char then
+        return nil
+    end
+    local equipped = char:FindFirstChildOfClass("Tool")
+    if equipped then
+        return equipped
+    end
+    local best, bestScore = nil, -1
+    local backpack = LP and LP:FindFirstChild("Backpack")
+    if backpack then
+        for _, tool in ipairs(backpack:GetChildren()) do
+            if tool:IsA("Tool") then
+                local score = CombatToolPriority[CombatToolKind(tool)] or 1
+                if score > bestScore then
+                    best, bestScore = tool, score
+                end
+            end
+        end
+    end
+    return best
+end
+
+local function CombatFace(root, targetPos)
+    if not root or not targetPos then
+        return
+    end
+    local p = root.Position
+    local flat = Vector3.new(targetPos.X, p.Y, targetPos.Z)
+    if (flat - p).Magnitude < 0.1 then
+        return
+    end
+    pcall(function()
+        root.CFrame = CFrame.lookAt(p, flat)
+    end)
+end
+
+local function CombatAttackTool(tool, hum)
+    if not tool then
+        return false, "no_tool"
+    end
+    if not hum then
+        return false, "no_char"
+    end
+    local char = hum.Parent
+    if tool.Parent ~= char then
+        local okEquip, equipErr = pcall(function()
+            hum:EquipTool(tool)
+        end)
+        if not okEquip then
+            return false, "equip failed: " .. tostring(equipErr)
+        end
+    end
+    local okActivate, activateErr = pcall(function()
+        tool:Activate()
+    end)
+    if not okActivate then
+        return false, tostring(activateErr)
+    end
+    return true, tool.Name
+end
+
+local function CombatAttackNearest(range)
+    local char, hum, root = CombatGetCharacter()
+    if not char or not hum or not root then
+        return false, "no_char"
+    end
+    range = tonumber(range) or CombatState.Range
+    local _, enemy = CombatScanEnemies(range)
+    if not enemy then
+        return false, "no_enemy", range
+    end
+    local tool = CombatPickTool()
+    if not tool then
+        return false, "no_tool"
+    end
+    CombatFace(root, enemy.Root.Position)
+    local ok, toolName = CombatAttackTool(tool, hum)
+    if not ok then
+        return false, toolName
+    end
+    CombatState.Attacks = CombatState.Attacks + 1
+    return true, enemy.Name, toolName, enemy.Distance or 0
+end
+
+SKXEvery(0.4, function()
+    if not alive() or not CombatState.AutoAttack then
+        return
+    end
+    CombatAttackNearest(CombatState.Range)
+end, { Name = "combat_auto_attack" })
+
+if env.SKX then
+    env.SKX.Combat = {
+        State = CombatState,
+        GetCharacter = CombatGetCharacter,
+        GetEnemies = CombatGetEnemies,
+        ScanEnemies = CombatScanEnemies,
+        PickTool = CombatPickTool,
+        ToolKind = CombatToolKind,
+        AttackNearest = CombatAttackNearest,
+        SetAutoAttack = function(on)
+            CombatState.AutoAttack = on == true
+        end,
+    }
+end
+
+------------------------------------------------------------------------
+-- Combat section on the Farm tab
+------------------------------------------------------------------------
+local CombatStatusPara
+local CombatRefreshStatus
+
+local FarmTab = env.SKX and env.SKX.Tabs and env.SKX.Tabs.Farm
+if FarmTab then
+    local CombatSection = FarmTab:Section({
+        Title = L("combat_section_title"),
+        Icon = "skull",
+        Box = true,
+        BoxBorder = true,
+        Opened = true,
+    })
+
+    local CombatTipPara = CombatSection:Paragraph({
+        Title = L("combat_tip_title"),
+        Desc = L("combat_tip_desc"),
+    })
+
+    local CombatAutoToggle = CombatSection:Toggle({
+        Title = L("combat_auto_toggle"),
+        Desc = L("combat_auto_desc"),
+        Value = false,
+        Icon = "mouse-pointer-click",
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            CombatState.AutoAttack = v == true
+            log("auto attack: " .. tostring(CombatState.AutoAttack))
+        end,
+    })
+
+    local CombatRangeSlider = CombatSection:Slider({
+        Title = L("combat_range_slider"),
+        Desc = L("combat_range_slider_desc"),
+        Value = { Min = 5, Max = 60, Default = 25 },
+        Step = 1,
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            CombatState.Range = tonumber(v) or CombatState.Range
+            if CombatRefreshStatus then
+                CombatRefreshStatus()
+            end
+        end,
+    })
+
+    local CombatAttackBtn = CombatSection:Button({
+        Title = L("combat_attack_btn"),
+        Desc = L("combat_attack_btn_desc"),
+        Icon = "mouse-pointer-click",
+        Callback = function()
+            if not alive() then
+                return
+            end
+            local ok, a, b, c = CombatAttackNearest(CombatState.Range)
+            if ok then
+                log(("attack nearest: %s with %s (%.1f)"):format(tostring(a), tostring(b), tonumber(c) or 0))
+                pcall(function()
+                    WindUI:Notify({
+                        Title = L("combat_notify_title"),
+                        Content = L("combat_attacked_tpl", tostring(a), tostring(b), tonumber(c) or 0),
+                        Duration = 3,
+                        Icon = "mouse-pointer-click",
+                    })
+                end)
+            else
+                local msg
+                if a == "no_enemy" then
+                    msg = L("combat_no_enemy", tonumber(b) or CombatState.Range)
+                elseif a == "no_tool" then
+                    msg = L("combat_no_tool")
+                elseif a == "no_char" then
+                    msg = L("combat_no_char")
+                else
+                    msg = L("combat_attack_error", tostring(b or a))
+                end
+                log("attack nearest failed: " .. msg)
+                pcall(function()
+                    WindUI:Notify({
+                        Title = L("combat_notify_title"),
+                        Content = msg,
+                        Duration = 4,
+                        Icon = "x",
+                    })
+                end)
+            end
+            if CombatRefreshStatus then
+                CombatRefreshStatus()
+            end
+        end,
+    })
+
+    CombatStatusPara = CombatSection:Paragraph({
+        Title = L("combat_status_title"),
+        Desc = "",
+    })
+
+    CombatRefreshStatus = function()
+        if not CombatStatusPara then
+            return
+        end
+        local tool = CombatPickTool()
+        local toolName = tool and tool.Name or L("combat_none")
+        local count, nearest = CombatScanEnemies(CombatState.Range)
+        local nearestName = nearest and nearest.Name or L("combat_none")
+        pcall(function()
+            CombatStatusPara:SetTitle(L("combat_status_title"))
+            CombatStatusPara:SetDesc(L("combat_status_tpl", toolName, count, nearestName))
+        end)
+    end
+
+    SKXEvery(1, function()
+        if not alive() then
+            return
+        end
+        if CombatRefreshStatus then
+            CombatRefreshStatus()
+        end
+    end, { Name = "combat_status" })
+
+    SKXBindText(function()
+        setSectionTitleSafe(CombatSection, L("combat_section_title"))
+        CombatTipPara:SetTitle(L("combat_tip_title"))
+        CombatTipPara:SetDesc(L("combat_tip_desc"))
+        CombatAutoToggle:SetTitle(L("combat_auto_toggle"))
+        CombatAutoToggle:SetDesc(L("combat_auto_desc"))
+        CombatRangeSlider:SetTitle(L("combat_range_slider"))
+        CombatRangeSlider:SetDesc(L("combat_range_slider_desc"))
+        CombatAttackBtn:SetTitle(L("combat_attack_btn"))
+        CombatAttackBtn:SetDesc(L("combat_attack_btn_desc"))
+        if CombatRefreshStatus then
+            CombatRefreshStatus()
+        end
+    end)
 end
 
