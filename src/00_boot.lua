@@ -1,6 +1,6 @@
 --[[
     SKX Hub — Blox Fruits
-    v0.4 (dev) — stage 3: movement & combat primitives
+    v0.5 (dev) — stage 4: Auto Farm + farm utilities
     Fragment 00_boot: services, lifecycle, logger, utils, scheduler, dump helpers.
 ]]
 

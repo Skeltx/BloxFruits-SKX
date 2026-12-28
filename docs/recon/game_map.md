@@ -113,14 +113,15 @@ Quests = {
 
 ## Auto Farm (этап 4, `src/44_farm.lua`) — `[UNVERIFIED]` в Xeno
 
-- **Выбор квеста**: `ReplicatedStorage.Quests` (`require`), все 51 квест / 118 стадий; стадия подходит при `LevelReq <= Level`; исключены `BartiloQuest`, `CitizenQuest`, `MarineQuest` (Trainees); приоритет — квест, чьи мобы есть в `workspace._WorldOrigin.EnemySpawns` текущего места, затем выше `LevelReq`/стадия. Прогресс убийств считается локально по `Kills[Task.Mob]`, имя моба сопоставляется с `Task` по префиксу + границе слова (`The ` нормализуется).
+- **Выбор квеста**: `ReplicatedStorage.Quests` (`require`), все 51 квест / 118 стадий; стадия подходит при `LevelReq <= Level`; исключены только `BartiloQuest`, `CitizenQuest` (`MarineQuest` доступен). Берётся максимальный `LevelReq`; среди равных — приоритет квесту, чьи мобы уже есть в `workspace.Enemies` (реально заспавнены рядом: `Trainee` на Marine Starter, `Bandit` на Pirate Starter), затем с точками в `_WorldOrigin.EnemySpawns`. Прогресс убийств считается локально по `Kills[Task.Mob]`, имя моба сопоставляется с `Task` по префиксу + границе слова (`The ` нормализуется).
 - **Цикл**: при смене квеста — твин к точке спавна (`EnemySpawns`) и к найденному NPC в `workspace.NPCs` (имя содержит `quest`/`giver` или имя моба), `AbandonQuest`, затем `StartQuest(quest, stage)`; после выполнения всех `Task` — повторный `StartQuest` и сброс счётчиков. Поиск моба в `workspace.Enemies`; если мобов нет — твин к точке спавна; если 15 с нет убийств — повторный `StartQuest`.
 - **Подлёт/удержание**: `BodyVelocity` (`SKX_FarmFloat`, Velocity=0, MaxForce=1e9) + `TweenService` (скорость 100–500, дефолт 280, шаг 10); над мобом `root.CFrame = CFrame.new(mobPos + (0, hover, 0)) * CFrame.Angles(-pi/2, 0, 0)` (высота 0–15, дефолт 5); атака `SKX.Combat.PickTool()` + `SKX.Combat.AttackTool(tool, hum)` каждые ~0.15 с, без `VirtualUser` (клики не попадают по WindUI).
-- **Авто-статы**: `CommF_ AddPoint(stat, points)` раз в секунду; список статов `Melee`, `Defense`, `Sword`, `Gun`, `Blox Fruit`, `Demon Fruit` (какой фруктовый ключ ждёт игра — покажет `Data.Stats` в дампе).
+- **Авто-статы**: `CommF_ AddPoint(stat, points)` раз в секунду; список статов `Melee`, `Defense`, `Sword`, `Gun`, `Demon Fruit` — папки `player.Data.Stats` подтверждены дампом `SKX_diag_farm.txt` (`[VERIFIED: 2026-12-28, Xeno]`: `Demon Fruit`, `Defense`, `Melee`, `Gun`, `Sword`), принимает ли `AddPoint` ключ `Demon Fruit` — `[UNVERIFIED]`.
 - **Авто-абилки**: `CommF_ BuyHaki` для `Geppo` (10k), `Buso` (25k), `Soru` (100k), проверка списания `Beli`, повтор через 20 с; `Ken` не покупается.
 - **Авто-команда**: клик по `PlayerGui.Main.ChooseTeam.Container.<Team>.Frame.ViewportFrame.TextButton` через `getconnections`, фолбэк `CommF_ SetTeam`; условие `player.Neutral ~= false`.
 - **Авто-коды**: 17 2x EXP кодов через `Remotes.Redeem:InvokeServer(code)`, один раз за сессию с уровня 20, стат-ресетные коды не отправляются.
 - **`QuestUpdate`**: `Remotes.QuestUpdate.OnClientEvent` только логируется (консоль + дамп) — нужно подтвердить, приходит ли событие при `StartQuest`/прогрессе.
+- **Первый тест (ревизия 1)**: `workspace.Enemies` на Marine Starter — 7 `Trainee` (hp=100); `workspace.NPCs` — 6 стартовых NPC (`Marine Leader`, `Marines Boat Dealer` ×2, `Blox Fruit Dealer`, `Pirate Recruiter`, `Sword Dealer`); `HUDRoot` пуст; `PlayerGui.Main.Quest` отсутствует. Фарм ошибочно выбрал `BanditQuest1` и начал твин через всю карту (~4000 студов) к спавну бандитов — исправлено в ревизии 2.
 - **Дамп `SKX_diag_farm.txt`**: игрок/`Data.Stats`/персонаж/оружие, выбранный квест/счётчики/статус, `workspace.Enemies` (до 10), все `EnemySpawns` (до 260) + уникальные имена, `workspace.NPCs` и `_WorldOrigin.Locations`, `PlayerGui.HUDRoot`, quest-подобные объекты `PlayerGui`, последние 14 вызовов `CommF_`/`Redeem`, последние 8 событий `QuestUpdate`.
 
 ## Движение и утилиты
@@ -143,10 +144,10 @@ Quests = {
 ## Что ещё нужно подтвердить (после этапа 1)
 
 1. Модель заспавненного моба в `workspace.Enemies` (сейчас папка пустая в стартовой зоне): путь к `Humanoid`/`HumanoidRootPart`, имя, здоровье, владелец сети. Дамп `SKX_diag_farm.txt` выгружает мобов/спавны после запуска фарма.
-2. Где в современном UI хранится активный квест (вместо отсутствующего `PlayerGui.Main.Quest`) — `HUDRoot`/`HUDTopbarRoot`/`BottomHUDList`/`TopHUDList` или через `CommF_`/`QuestUpdate`; `SKX_diag_farm.txt` выгружает `HUDRoot` и quest-подобные объекты.
+2. Где в современном UI хранится активный квест (вместо отсутствующего `PlayerGui.Main.Quest`) — `HUDRoot` в дампе фарма пуст; проверить `PlayerGui.Main.TopHUDList`/`BottomHUDList`/`HUDTopbarRoot` или `CommF_`/`QuestUpdate`; квест-подобных объектов в `PlayerGui` почти нет (`ClassicDragon`, `AlliesRoot`).
 3. Полный список детей `workspace.Map` (13) и `Remotes` (114, в дампе только первые 100) + проверка аргументов `CommF_:InvokeServer` (`StartQuest`, `AbandonQuest`, `AddPoint`, `BuyHaki`, `SetTeam`, `GetFruits`, `TravelDressrosa` и т.д.); в этапе 4 ответы вызовов пишутся в лог и `SKX_diag_farm.txt`.
 4. Рабочая альтернатива `Modules.Net` (напрямую `require` падает) — нужна для Hitter/RegisterAttack/RegisterHit, если понадобится fast attack.
-5. `player.Data.Stats` (папка — выгрузить дочерние значения; дамп фарма уже выгружает детей/значения) и `player.Data.Stars`/`FruitShards`.
+5. `player.Data.Stats` — папки `Demon Fruit`, `Defense`, `Melee`, `Gun`, `Sword` подтверждены (`[VERIFIED: 2026-12-28, Xeno]`, дамп фарма); значения внутри папок и приём `AddPoint("Demon Fruit", n)` ещё нет. `player.Data.Stars`/`FruitShards` — не выгружались.
 6. Точки появления фруктов (`workspace.Fruit1`, `_WorldOrigin.FruitSpawns`) и структура `FruitShopAndDealer` для Fruit Sniper.
 7. `Workspace._WorldOrigin.Locations`, `PlayerSpawns`, `BoatSpawns` для телепортов (дамп фарма выгружает `Locations` и `workspace.NPCs` после загрузки острова).
 8. Поведение `Window:Destroy()` при повторном запуске (два окна / старый экземпляр).

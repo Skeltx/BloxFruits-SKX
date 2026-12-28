@@ -12,9 +12,10 @@
     fragment; SkxFarm only touches env.SKX.Combat at runtime (after load).
 ]]
 
--- Stat names accepted by CommF_ AddPoint: [UNVERIFIED] which fruit key the game expects,
--- so both "Blox Fruit" and "Demon Fruit" are offered.
-local FARM_STAT_FALLBACK = { "Melee", "Defense", "Sword", "Gun", "Blox Fruit", "Demon Fruit" }
+-- Data.Stats folders in the current game build are Melee / Defense / Sword / Gun / Demon Fruit
+-- ([VERIFIED: 2026-12-28, Xeno] via SKX_diag_farm.txt). Whether CommF_ AddPoint accepts
+-- "Demon Fruit" as the stat key is still [UNVERIFIED] until tested.
+local FARM_STAT_FALLBACK = { "Melee", "Defense", "Sword", "Gun", "Demon Fruit" }
 local FARM_ABILITY_LIST = {
     { Id = "Geppo", Cost = 10000, TitleKey = "farm_abil_geppo", DescKey = "farm_abil_geppo_desc", Icon = "wind" },
     { Id = "Buso", Cost = 25000, TitleKey = "farm_abil_buso", DescKey = "farm_abil_buso_desc", Icon = "flame" },
@@ -28,11 +29,12 @@ local FARM_EXP_CODES = {
     "Sub2NoobMaster123", "StrawHatMaine", "TantaiGaming", "TheGreatAce", "Sub2OfficialNoobie",
 }
 local FARM_CODES_MIN_LEVEL = 20
--- Side / tutorial quests that are in the Quests module but are not the main leveling chain.
+-- Side quests that are in the Quests module but are not the main leveling chain.
+-- MarineQuest (Trainees) is NOT excluded: Marine Starter has Trainees right next to the spawn,
+-- while Bandits are on Pirate Starter across the map.
 local FARM_EXCLUDED_QUESTS = {
     BartiloQuest = true, -- side quest (Swan's Raid), requires manual prerequisites
     CitizenQuest = true, -- side quest (Town Raid)
-    MarineQuest = true,  -- marine tutorial quest (Trainees); the Bandit quest is the usual first one
 }
 local FARM_FLOAT_NAME = "SKX_FarmFloat"
 
@@ -371,23 +373,26 @@ function SkxFarm.WorldSnapshot()
     return snap
 end
 
-function SkxFarm.SnapshotHasTask(snap, entry)
-    if not snap or not entry then
+function SkxFarm.SnapshotHasTaskIn(snap, entry, list)
+    if not snap or not entry or not list then
         return false
     end
     for _, task in ipairs(entry.Tasks) do
-        for i = 1, #snap.spawns do
-            if SkxFarm.NameMatches(snap.spawns[i], task.Mob) then
-                return true
-            end
-        end
-        for i = 1, #snap.enemies do
-            if SkxFarm.NameMatches(snap.enemies[i], task.Mob) then
+        for i = 1, #list do
+            if SkxFarm.NameMatches(list[i], task.Mob) then
                 return true
             end
         end
     end
     return false
+end
+
+function SkxFarm.SnapshotHasTask(snap, entry)
+    if not snap or not entry then
+        return false
+    end
+    return SkxFarm.SnapshotHasTaskIn(snap, entry, snap.spawns)
+        or SkxFarm.SnapshotHasTaskIn(snap, entry, snap.enemies)
 end
 
 function SkxFarm.PickQuest(level, snap)
@@ -396,26 +401,45 @@ function SkxFarm.PickQuest(level, snap)
         return nil, err or "no_quests"
     end
     snap = snap or SkxFarm.WorldSnapshot()
-    local bestEligible, bestAvailable = nil, nil
+    -- Highest LevelReq the player can take. Among quests with that same LevelReq prefer the one
+    -- whose mobs are already spawned in workspace.Enemies (e.g. Trainees on Marine Starter vs
+    -- Bandits on Pirate Starter), then one that has EnemySpawns at all. This prevents a 4000-stud
+    -- cross-map tween at level 5 while the player is standing next to Trainees.
+    local maxReq = nil
     for i = 1, #list do
         local e = list[i]
         if not e.Excluded and e.LevelReq <= level then
-            bestEligible = e
-            if SkxFarm.SnapshotHasTask(snap, e) then
-                bestAvailable = e
+            if maxReq == nil or e.LevelReq > maxReq then
+                maxReq = e.LevelReq
             end
         end
     end
-    if not bestEligible then
+    if maxReq == nil then
         return nil, "no_quest_for_level"
     end
-    if snap.hasSpawns then
-        if bestAvailable then
-            return bestAvailable, nil
+    local bestEnemy, bestSpawn, bestOther = nil, nil, nil
+    for i = 1, #list do
+        local e = list[i]
+        if not e.Excluded and e.LevelReq <= level and e.LevelReq == maxReq then
+            bestOther = e
+            if SkxFarm.SnapshotHasTaskIn(snap, e, snap.spawns) then
+                bestSpawn = e
+            end
+            if SkxFarm.SnapshotHasTaskIn(snap, e, snap.enemies) then
+                bestEnemy = e
+            end
         end
-        return bestEligible, "no_spawns_here"
     end
-    return bestEligible, nil
+    if bestEnemy then
+        return bestEnemy, nil
+    end
+    if bestSpawn then
+        return bestSpawn, nil
+    end
+    if snap.hasSpawns then
+        return bestOther, "no_spawns_here"
+    end
+    return bestOther, nil
 end
 
 function SkxFarm.TaskProgressText(entry)
