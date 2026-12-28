@@ -4,12 +4,12 @@
 -- ==================== 00_boot.lua ====================
 --[[
     SKX Hub — Blox Fruits
-    v0.7 (dev) — stage 6: ESP, Teleports, Movement extras, Settings extras
+    v1.0 — release (stage 7: stabilization + v1.0)
     Fragment 00_boot: services, lifecycle, logger, utils, scheduler, dump helpers.
 ]]
 
-local SKX_VERSION = "v0.7"
-local SKX_STAGE = 6
+local SKX_VERSION = "v1.0"
+local SKX_STAGE = 7
 local SKX_DUMP_PREFIX = "SKX_diag_"
 local SKX_PLACES = {
     [2753915549] = 1,
@@ -574,7 +574,7 @@ local SKX_STRINGS = {
         theme_indigo = "Индиго",
         home_section_title = "SKX Hub — Blox Fruits",
         home_build_title = "Сборка %s — этап %d",
-        home_build_desc = "Каркас WindUI, ядро и диагностика. Фичи появятся на следующих этапах.",
+        home_build_desc = "v1: Фарм (Auto Farm, авто-статы/абилки/команда/коды, Bring Mobs, Fast Attack, выбор оружия), Фрукты (Fruit Sniper, авто-еда/склад), ESP, Телепорты, Движение (Fly GUI, WalkSpeed, JumpPower, Inf Jump, No-Clip, Anti-AFK, Anti-Fall) и Настройки (язык, темы, конфиг, клавиша меню, FPS Boost, Rejoin, Unload).",
         home_session_title = "Сессия",
         home_session_desc = "Игрок: %s | PlaceId: %d | %s",
         sea_n = "Море %d",
@@ -903,7 +903,7 @@ local SKX_STRINGS = {
         theme_indigo = "Indigo",
         home_section_title = "SKX Hub — Blox Fruits",
         home_build_title = "Build %s — stage %d",
-        home_build_desc = "WindUI shell, core and diagnostics. Features arrive in the next stages.",
+        home_build_desc = "v1: Farm (Auto Farm, auto stats/abilities/team/codes, Bring Mobs, Fast Attack, weapon choice), Fruits (Fruit Sniper, auto eat/store), ESP, Teleports, Movement (Fly GUI, WalkSpeed, JumpPower, Inf Jump, No-Clip, Anti-AFK, Anti-Fall) and Settings (language, themes, config, menu key, FPS Boost, Rejoin, Unload).",
         home_session_title = "Session",
         home_session_desc = "Player: %s | PlaceId: %d | %s",
         sea_n = "Sea %d",
@@ -5711,12 +5711,14 @@ end
 ------------------------------------------------------------------------
 -- QuestUpdate listener (server -> client RemoteEvent, payload logged for diagnostics)
 ------------------------------------------------------------------------
+local FarmQuestUpdateConn = nil
+
 do
     local ok = pcall(function()
         local remotes = RS:FindFirstChild("Remotes")
         local qu = remotes and remotes:FindFirstChild("QuestUpdate")
         if qu and qu:IsA("RemoteEvent") then
-            qu.OnClientEvent:Connect(function(...)
+            FarmQuestUpdateConn = qu.OnClientEvent:Connect(function(...)
                 if not alive() then
                     return
                 end
@@ -6374,6 +6376,12 @@ SKXOnUnload(function()
     SkxFarm.State.AutoTeam = false
     SkxFarm.State.AutoCodes = false
     SkxFarm.Unfloat()
+    if FarmQuestUpdateConn then
+        pcall(function()
+            FarmQuestUpdateConn:Disconnect()
+        end)
+        FarmQuestUpdateConn = nil
+    end
 end)
 
 if env.SKX then

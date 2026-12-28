@@ -1109,12 +1109,14 @@ end
 ------------------------------------------------------------------------
 -- QuestUpdate listener (server -> client RemoteEvent, payload logged for diagnostics)
 ------------------------------------------------------------------------
+local FarmQuestUpdateConn = nil
+
 do
     local ok = pcall(function()
         local remotes = RS:FindFirstChild("Remotes")
         local qu = remotes and remotes:FindFirstChild("QuestUpdate")
         if qu and qu:IsA("RemoteEvent") then
-            qu.OnClientEvent:Connect(function(...)
+            FarmQuestUpdateConn = qu.OnClientEvent:Connect(function(...)
                 if not alive() then
                     return
                 end
@@ -1772,6 +1774,12 @@ SKXOnUnload(function()
     SkxFarm.State.AutoTeam = false
     SkxFarm.State.AutoCodes = false
     SkxFarm.Unfloat()
+    if FarmQuestUpdateConn then
+        pcall(function()
+            FarmQuestUpdateConn:Disconnect()
+        end)
+        FarmQuestUpdateConn = nil
+    end
 end)
 
 if env.SKX then

@@ -2,7 +2,7 @@
 
 Скрипт-хаб для **Blox Fruits** (Roblox) на **WindUI 1.6.53**, запуск через **Xeno**.
 
-> **Статус: v0.7 (stage 6 — ESP, телепорты, движение и настройки).** Вкладка «ESP» — метки мобов, игроков и фруктов на земле через `Drawing`; «Телепорты» — локации, NPC, спавны мобов и квест-гивер (мгновенный CFrame-телепорт или tween-перелёт); в «Движении» — Anti-AFK и Anti-Fall; в «Фарме» — Bring Mobs, Fast Attack и выбор оружия; в «Настройках» — FPS Boost (`setfpscap`), Rejoin, Unload и клавиша меню.
+> **Статус: v1.0 (релиз).** Все фичи v1 собраны: **Фарм** (Auto Farm, авто-статы/абилки/команда/коды, Bring Mobs, Fast Attack, выбор оружия), **Фрукты** (Fruit Sniper, авто-еда/склад, инвентарь), **ESP** (мобы, игроки, фрукты на земле), **Телепорты** (локации, NPC, спавны мобов, квест-гивер), **Движение** (Fly GUI, WalkSpeed, JumpPower, Infinite Jump, No-Clip, Anti-AFK, Anti-Fall), **Настройки** (RU/EN, темы, конфиг, клавиша меню, FPS Boost, Rejoin, Unload) и **Диагностика**. В игре фичи v1 ещё не проверялись — чек-лист в [`docs/STATE.md`](docs/STATE.md).
 > Фичи подключаются этапами — актуальный статус и чек-лист в [`docs/STATE.md`](docs/STATE.md).
 
 ## Запуск (Xeno)
@@ -17,7 +17,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/Skeltx/BloxFruits-SKX
 - Dry-run (только скачать и скомпилировать, не запускать): `getgenv().SKXDryRun = true` перед запуском лоадера.
 - Тестировать только на **альт-аккаунте**.
 
-## Что будет в v1 (этапы)
+## Что в v1
 
 | Вкладка | Фичи |
 |---|---|
