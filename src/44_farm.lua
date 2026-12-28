@@ -43,6 +43,9 @@ local SkxFarm = {
         Auto = false,
         Speed = 280,
         Hover = 5,
+        Mode = "Quests", -- "Quests" (default) or "Mobs"
+        MobChoice = "Auto", -- "Auto" or a mob base name from _WorldOrigin.EnemySpawns
+        MobName = nil, -- current target mob resolved in Mobs mode
         Entry = nil,
         Kills = {},
         Killed = 0,
@@ -550,6 +553,293 @@ function SkxFarm.NearestSpawn(entry, rootPos)
 end
 
 ------------------------------------------------------------------------
+-- Mob mode helpers (Mobs mode: grind a chosen mob without quests)
+------------------------------------------------------------------------
+-- Spawn names look like "Bandit [Lv. 5]" or "Cyborg [Lv. 675] [Boss]"
+-- ([VERIFIED: 2026-12-28, Xeno] via SKX_diag_farm.txt EnemySpawns dump).
+function SkxFarm.ParseSpawnName(name)
+    local raw = tostring(name or "")
+    local base, lvl = raw:match("^(.-)%s*%[Lv%.?%s*(%d+)%]")
+    if base then
+        base = base:gsub("%s+$", "")
+    else
+        base = raw:gsub("%s*%[Lv%.?%s*%d+%]%s*$", ""):gsub("%s+$", "")
+    end
+    local boss = string.find(raw, "[Boss]", 1, true) ~= nil
+    return base, tonumber(lvl), boss
+end
+
+-- Unique mobs from workspace._WorldOrigin.EnemySpawns (cached briefly).
+function SkxFarm.MobList(force)
+    local now = os.clock()
+    if not force and SkxFarm.MobCache and (now - (SkxFarm.MobCacheAt or 0)) < 5 then
+        return SkxFarm.MobCache
+    end
+    local map = {}
+    local spawns = SkxFarm.GetSpawnsFolder()
+    if spawns then
+        local ok, children = pcall(function()
+            return spawns:GetChildren()
+        end)
+        if ok and children then
+            for _, c in ipairs(children) do
+                local base, lvl, boss = SkxFarm.ParseSpawnName(c.Name)
+                if base and base ~= "" then
+                    local e = map[base]
+                    if not e then
+                        e = { Name = base, Level = lvl or 0, Boss = boss == true, Count = 0 }
+                        map[base] = e
+                    end
+                    e.Count = e.Count + 1
+                    if boss then
+                        e.Boss = true
+                    end
+                    if lvl and (e.Level == 0 or lvl > e.Level) then
+                        e.Level = lvl
+                    end
+                end
+            end
+        end
+    end
+    local list = {}
+    for _, e in pairs(map) do
+        list[#list + 1] = e
+    end
+    table.sort(list, function(a, b)
+        if a.Level ~= b.Level then
+            return a.Level < b.Level
+        end
+        return a.Name < b.Name
+    end)
+    SkxFarm.MobCache = list
+    SkxFarm.MobCacheAt = now
+    return list
+end
+
+function SkxFarm.ScanMobEnemies(mobName, rootPos)
+    local enemies = SkxFarm.GetEnemiesFolder()
+    if not enemies then
+        return 0, nil
+    end
+    local ok, children = pcall(function()
+        return enemies:GetChildren()
+    end)
+    if not ok or not children then
+        return 0, nil
+    end
+    local count, nearest, nearestDist = 0, nil, math.huge
+    for _, model in ipairs(children) do
+        if SkxFarm.NameMatches(model.Name, mobName) then
+            local info = SkxFarm.EnemyInfo(model)
+            if info then
+                local dist = math.huge
+                if rootPos then
+                    local dok, d = pcall(function()
+                        return (info.Root.Position - rootPos).Magnitude
+                    end)
+                    if dok and type(d) == "number" then
+                        dist = d
+                    end
+                end
+                count = count + 1
+                if dist < nearestDist then
+                    nearest, nearestDist = info, dist
+                end
+            end
+        end
+    end
+    return count, nearest
+end
+
+function SkxFarm.NearestMobSpawn(mobName, rootPos)
+    local spawns = SkxFarm.GetSpawnsFolder()
+    if not spawns then
+        return nil, nil
+    end
+    local ok, children = pcall(function()
+        return spawns:GetChildren()
+    end)
+    if not ok or not children then
+        return nil, nil
+    end
+    local bestPos, bestName, bestDist = nil, nil, math.huge
+    for _, c in ipairs(children) do
+        local base = SkxFarm.ParseSpawnName(c.Name)
+        if SkxFarm.NameMatches(base or c.Name, mobName) then
+            local pos = SkxFarm.SpawnPosition(c)
+            if pos then
+                local d = 0
+                if rootPos then
+                    local dok, res = pcall(function()
+                        return (pos - rootPos).Magnitude
+                    end)
+                    d = dok and res or 0
+                end
+                if d < bestDist then
+                    bestPos, bestName, bestDist = pos, c.Name, d
+                end
+            end
+        end
+    end
+    return bestPos, bestName
+end
+
+-- Picks a mob for "Auto": living enemies near the player with level <= level + 5
+-- (highest level first, then nearest), else the highest-level non-boss spawn entry
+-- <= level + 5 (tie-break nearest spawn).
+function SkxFarm.PickMobAuto(level, rootPos)
+    level = tonumber(level) or 1
+    local list = SkxFarm.MobList()
+    local maxLevel = level + 5
+    local bestName, bestLevel, bestDist = nil, -1, math.huge
+    local enemies = SkxFarm.GetEnemiesFolder()
+    if enemies then
+        local ok, children = pcall(function()
+            return enemies:GetChildren()
+        end)
+        if ok and children then
+            for _, model in ipairs(children) do
+                local info = SkxFarm.EnemyInfo(model)
+                if info then
+                    local entry = nil
+                    if #list == 0 then
+                        entry = { Name = model.Name, Level = 0, Boss = false }
+                    else
+                        for _, e in ipairs(list) do
+                            if SkxFarm.NameMatches(model.Name, e.Name) then
+                                entry = e
+                                break
+                            end
+                        end
+                    end
+                    if entry and not entry.Boss and entry.Level <= maxLevel then
+                        local d = math.huge
+                        if rootPos then
+                            local dok, res = pcall(function()
+                                return (info.Root.Position - rootPos).Magnitude
+                            end)
+                            if dok then
+                                d = res
+                            end
+                        end
+                        if entry.Level > bestLevel or (entry.Level == bestLevel and d < bestDist) then
+                            bestName, bestLevel, bestDist = entry.Name, entry.Level, d
+                        end
+                    end
+                end
+            end
+        end
+    end
+    if bestName then
+        return bestName, bestLevel
+    end
+    if #list == 0 then
+        return nil
+    end
+    local bestEntry, bestSpawnDist = nil, math.huge
+    for _, e in ipairs(list) do
+        if not e.Boss and e.Level > 0 and e.Level <= maxLevel then
+            local d = math.huge
+            local pos = SkxFarm.NearestMobSpawn(e.Name, rootPos)
+            if pos and rootPos then
+                local dok, res = pcall(function()
+                    return (pos - rootPos).Magnitude
+                end)
+                if dok then
+                    d = res
+                end
+            elseif pos then
+                d = 0
+            end
+            if not bestEntry or e.Level > bestEntry.Level or (e.Level == bestEntry.Level and d < bestSpawnDist) then
+                bestEntry, bestSpawnDist = e, d
+            end
+        end
+    end
+    if bestEntry then
+        return bestEntry.Name, bestEntry.Level
+    end
+    return nil
+end
+
+function SkxFarm.MobDropdownValues(list)
+    list = list or SkxFarm.MobList()
+    local values = { { Title = L("farm_mob_auto"), Value = "Auto" } }
+    for _, e in ipairs(list) do
+        local title = ("%s [Lv. %d]"):format(e.Name, tonumber(e.Level) or 0)
+        if e.Boss then
+            title = title .. " [Boss]"
+        end
+        values[#values + 1] = { Title = title, Value = e.Name }
+    end
+    return values
+end
+
+function SkxFarm.RefreshMobDropdown(force)
+    local ui = SkxFarm.UI
+    local dd = ui and ui.MobDropdown
+    if not dd then
+        return
+    end
+    local list = SkxFarm.MobList()
+    local sig = tostring(L("farm_mob_auto"))
+    for _, e in ipairs(list) do
+        sig = sig .. "|" .. tostring(e.Name) .. ":" .. tostring(e.Level) .. (e.Boss and "b" or "")
+    end
+    if not force and sig == SkxFarm.MobDropdownSig then
+        return
+    end
+    SkxFarm.MobDropdownSig = sig
+    local values = SkxFarm.MobDropdownValues(list)
+    local choice = tostring(SkxFarm.State.MobChoice or "Auto")
+    local selected = values[1]
+    for _, v in ipairs(values) do
+        if v.Value == choice then
+            selected = v
+            break
+        end
+    end
+    -- Refresh/Select fire the element callback again; suppress it while rebuilding.
+    SkxFarm.SuppressMobCallback = true
+    pcall(function()
+        dd:Refresh(values)
+    end)
+    pcall(function()
+        dd:Select(selected)
+    end)
+    SkxFarm.SuppressMobCallback = false
+end
+
+function SkxFarm.SetMode(mode)
+    local value = tostring(mode or "Quests")
+    if value ~= "Mobs" and value ~= "Quests" then
+        value = "Quests"
+    end
+    if SkxFarm.State.Mode == value then
+        return
+    end
+    SkxFarm.State.Mode = value
+    SkxFarm.State.Entry = nil
+    SkxFarm.State.Kills = {}
+    SkxFarm.State.Killed = 0
+    SkxFarm.State.MobName = nil
+    SkxFarm.State.MobsNear = 0
+    SkxFarm.State.MobChoice = SkxFarm.State.MobChoice or "Auto"
+    SkxFarm.SetStatus(SkxFarm.State.Auto and "farm_st_idle" or "farm_st_off")
+    log("farm: mode -> " .. value)
+end
+
+function SkxFarm.SetMobChoice(name)
+    local value = tostring(name or "Auto")
+    if value == "" then
+        value = "Auto"
+    end
+    SkxFarm.State.MobChoice = value
+    SkxFarm.State.MobName = nil
+    log("farm: mob -> " .. value)
+end
+
+------------------------------------------------------------------------
 -- Movement / attack
 ------------------------------------------------------------------------
 function SkxFarm.Float(root)
@@ -717,9 +1007,14 @@ function SkxFarm.KillMob(entry, info)
     end
     if attacked and dead and SkxFarm.State.Auto then
         local key = task and task.Mob or "?"
+        local need = task and task.Count or 0
         SkxFarm.State.Kills[key] = (SkxFarm.State.Kills[key] or 0) + 1
         SkxFarm.State.Killed = SkxFarm.State.Killed + 1
-        log(("farm: killed %s (%s %d/%d)"):format(tostring(mob and mob.Name or key), key, SkxFarm.State.Kills[key], task and task.Count or 0))
+        if need > 0 then
+            log(("farm: killed %s (%s %d/%d)"):format(tostring(mob and mob.Name or key), key, SkxFarm.State.Kills[key], need))
+        else
+            log(("farm: killed %s (%s %d)"):format(tostring(mob and mob.Name or key), key, SkxFarm.State.Kills[key]))
+        end
     end
     return dead
 end
@@ -776,11 +1071,64 @@ function SkxFarm.FindQuestGiver(entry)
     return nil
 end
 
+-- Mobs mode: attack the chosen mob (or auto-picked by level), travel to its
+-- nearest spawn point when none are alive. No quest remotes are called.
+function SkxFarm.TickMobs(root)
+    local st = SkxFarm.State
+    local level = SkxFarm.Level()
+    local choice = tostring(st.MobChoice or "Auto")
+    local targetName
+    if choice == "Auto" then
+        targetName = SkxFarm.PickMobAuto(level, root and root.Position)
+    else
+        targetName = choice
+    end
+    if not targetName or targetName == "" then
+        st.MobName = nil
+        st.MobsNear = 0
+        SkxFarm.SetStatus("farm_st_mob_auto", level)
+        task.wait(0.8)
+        return
+    end
+    st.MobName = targetName
+    local count, nearest = SkxFarm.ScanMobEnemies(targetName, root and root.Position)
+    st.MobsNear = count
+    if nearest then
+        nearest.Task = { Mob = targetName, Count = 0 }
+        SkxFarm.SetStatus("farm_st_killing", nearest.Name)
+        SkxFarm.KillMob(nil, nearest)
+        return
+    end
+    local spawnPos, spawnName = SkxFarm.NearestMobSpawn(targetName, root and root.Position)
+    if spawnPos then
+        local _, _, r2 = SkxFarm.GetCharacter()
+        if r2 then
+            local d = 0
+            pcall(function()
+                d = (spawnPos - r2.Position).Magnitude
+            end)
+            if d > 10 then
+                SkxFarm.SetStatus("farm_st_to_spawn", spawnName or targetName)
+                SkxFarm.MoveTo(CFrame.new(spawnPos + Vector3.new(0, 5, 0)))
+            else
+                SkxFarm.SetStatus("farm_st_wait_mobs", spawnName or targetName)
+            end
+        end
+    else
+        SkxFarm.SetStatus("farm_st_no_spawn", targetName)
+    end
+    task.wait(0.5)
+end
+
 function SkxFarm.Tick()
     local char, hum, root = SkxFarm.GetCharacter()
     if not root or not hum or hum.Health <= 0 then
         SkxFarm.SetStatus("farm_st_wait_char")
         task.wait(0.4)
+        return
+    end
+    if SkxFarm.State.Mode == "Mobs" then
+        SkxFarm.TickMobs(root)
         return
     end
     local level = SkxFarm.Level()
@@ -1215,6 +1563,24 @@ function SkxFarm.BuildDump()
     local cur = SkxFarm.State.Entry
     add("farm entry: " .. (cur and (cur.Quest .. "#" .. tostring(cur.Stage)) or "nil"))
     add("kills: " .. SkxFarm.TaskProgressText(cur or entry))
+    add(("mode: %s | mob choice: %s | target mob: %s | killed: %s"):format(
+        tostring(SkxFarm.State.Mode),
+        tostring(SkxFarm.State.MobChoice),
+        tostring(SkxFarm.State.MobName),
+        tostring(SkxFarm.State.Killed)
+    ))
+    local mobList = SkxFarm.MobList(true)
+    add("mob list: " .. tostring(#mobList) .. " (EnemySpawns)")
+    local mobParts = {}
+    for i = 1, math.min(#mobList, 80) do
+        local e = mobList[i]
+        mobParts[#mobParts + 1] = ("%s [Lv. %d]%s"):format(e.Name, tonumber(e.Level) or 0, e.Boss and " [Boss]" or "")
+    end
+    if #mobParts > 0 then
+        add("  " .. table.concat(mobParts, ", "))
+    end
+    local autoMob, autoLvl = SkxFarm.PickMobAuto(SkxFarm.Level())
+    add("auto mob pick: " .. tostring(autoMob) .. " [Lv. " .. tostring(autoLvl or "-") .. "]")
     add("status: " .. tostring(SkxFarm.State.StatusKey) .. " | " .. SkxFarm.StatusText())
     add("last start result: " .. tostring(SkxFarm.State.LastStartResult))
     if SkxFarm.State.LastRemote then
@@ -1418,10 +1784,16 @@ function SkxFarm.RefreshPanels()
     end
     local entry = st.Entry
     local questText = L("farm_status_none")
-    if entry then
-        questText = ("%s (%s #%d)"):format(entry.Name, entry.Quest, entry.Stage)
+    local goalText = SkxFarm.TaskProgressText(entry)
+    if st.Mode == "Mobs" then
+        local target = st.MobName or (tostring(st.MobChoice or "Auto") ~= "Auto" and st.MobChoice or L("farm_status_none"))
+        questText = L("farm_status_mobs_tpl", tostring(target))
+        goalText = L("farm_kills_tpl", tonumber(st.Killed) or 0)
+    elseif entry then
+        questText = L("farm_status_quest_tpl", entry.Name, entry.Quest .. " #" .. tostring(entry.Stage))
     end
-    local autoDesc = L("farm_status_tpl", SkxFarm.Level(), questText, SkxFarm.TaskProgressText(entry), st.MobsNear or 0, SkxFarm.StatusText())
+    SkxFarm.RefreshMobDropdown(false)
+    local autoDesc = L("farm_status_tpl", SkxFarm.Level(), questText, goalText, st.MobsNear or 0, SkxFarm.StatusText())
     setPara(ui.AutoStatus, "farm_status_title", autoDesc)
     setPara(ui.StatsStatus, "farm_stats_status_title", L("farm_stats_status_tpl", SkxFarm.Points(), tostring(st.StatName), st.StatsAdded or 0))
     setPara(ui.AbilStatus, "farm_abil_status_title", L("farm_abil_status_tpl", SkxFarm.Beli(), SkxFarm.AbilityLabel("Geppo"), SkxFarm.AbilityLabel("Buso"), SkxFarm.AbilityLabel("Soru")))
@@ -1476,6 +1848,53 @@ if FarmAutoTab then
                     Icon = "sprout",
                 })
             end)
+            SkxFarm.RefreshPanels()
+        end,
+    })
+    local modeValues = {
+        { Title = L("farm_mode_quests"), Value = "Quests" },
+        { Title = L("farm_mode_mobs"), Value = "Mobs" },
+    }
+    UI.ModeDropdown = UI.AutoSection:Dropdown({
+        Title = L("farm_mode_dropdown"),
+        Desc = L("farm_mode_dropdown_desc"),
+        Icon = "list",
+        Values = modeValues,
+        Value = modeValues[1],
+        MenuWidth = 180,
+        Callback = function(selected)
+            if not alive() then
+                return
+            end
+            local v = SkxFarm.DropdownValue(selected, SkxFarm.State.Mode)
+            if (v == "Quests" or v == "Mobs") and v ~= SkxFarm.State.Mode then
+                SkxFarm.SetMode(v)
+                SkxFarm.RefreshPanels()
+            end
+        end,
+    })
+    UI.MobDropdown = UI.AutoSection:Dropdown({
+        Title = L("farm_mob_dropdown"),
+        Desc = L("farm_mob_dropdown_desc"),
+        Icon = "skull",
+        Values = SkxFarm.MobDropdownValues(),
+        Value = { Title = L("farm_mob_auto"), Value = "Auto" },
+        MenuWidth = 220,
+        Callback = function(selected)
+            if not alive() then
+                return
+            end
+            if SkxFarm.SuppressMobCallback then
+                return
+            end
+            local v = SkxFarm.DropdownValue(selected, SkxFarm.State.MobChoice)
+            -- WindUI Dropdown:Refresh/Select invokes the element callback again with the
+            -- current Value; ignore it so RefreshMobDropdown does not recurse.
+            if v == SkxFarm.State.MobChoice then
+                return
+            end
+            SkxFarm.SetMobChoice(v)
+            SkxFarm.RefreshMobDropdown(true)
             SkxFarm.RefreshPanels()
         end,
     })
@@ -1715,6 +2134,8 @@ if FarmAutoTab then
         setSection(UI.AutoSection, "farm_af_section_title")
         setEl(UI.AutoTip, "farm_tip_title", "farm_tip_desc")
         setEl(UI.AutoToggle, "farm_toggle", "farm_toggle_desc")
+        setEl(UI.ModeDropdown, "farm_mode_dropdown", "farm_mode_dropdown_desc")
+        setEl(UI.MobDropdown, "farm_mob_dropdown", "farm_mob_dropdown_desc")
         setEl(UI.SpeedSlider, "farm_speed_slider", "farm_speed_slider_desc")
         setEl(UI.HoverSlider, "farm_hover_slider", "farm_hover_slider_desc")
         setEl(UI.DumpBtn, "farm_dump_btn", "farm_dump_btn_desc")
@@ -1731,6 +2152,26 @@ if FarmAutoTab then
         setEl(UI.TeamDropdown, "farm_team_dropdown", "farm_team_dropdown_desc")
         setSection(UI.CodesSection, "farm_codes_section_title")
         setEl(UI.CodesToggle, "farm_codes_toggle", "farm_codes_toggle_desc")
+        -- Dropdown option labels ("Auto", mode names) depend on the language: rebuild them.
+        pcall(function()
+            if UI.ModeDropdown and type(UI.ModeDropdown.Refresh) == "function" then
+                local values = {
+                    { Title = L("farm_mode_quests"), Value = "Quests" },
+                    { Title = L("farm_mode_mobs"), Value = "Mobs" },
+                }
+                UI.ModeDropdown:Refresh(values)
+                local cur = values[1]
+                for _, v in ipairs(values) do
+                    if v.Value == SkxFarm.State.Mode then
+                        cur = v
+                        break
+                    end
+                end
+                UI.ModeDropdown:Select(cur)
+            end
+        end)
+        SkxFarm.MobDropdownSig = nil
+        SkxFarm.RefreshMobDropdown(true)
         SkxFarm.RefreshPanels()
     end)
 end
@@ -1790,6 +2231,18 @@ if env.SKX then
         PickQuest = SkxFarm.PickQuest,
         Invoke = SkxFarm.Invoke,
         SetAuto = SkxFarm.SetAuto,
+        SetMode = SkxFarm.SetMode,
+        SetMobChoice = SkxFarm.SetMobChoice,
+        ParseSpawnName = SkxFarm.ParseSpawnName,
+        MobList = SkxFarm.MobList,
+        MobDropdownValues = SkxFarm.MobDropdownValues,
+        RefreshMobDropdown = SkxFarm.RefreshMobDropdown,
+        ScanMobEnemies = SkxFarm.ScanMobEnemies,
+        NearestMobSpawn = SkxFarm.NearestMobSpawn,
+        PickMobAuto = SkxFarm.PickMobAuto,
+        TickMobs = SkxFarm.TickMobs,
+        Tick = SkxFarm.Tick,
+        RefreshPanels = SkxFarm.RefreshPanels,
         StatsTick = SkxFarm.StatsTick,
         AbilitiesTick = SkxFarm.AbilitiesTick,
         TeamTick = SkxFarm.TeamTick,

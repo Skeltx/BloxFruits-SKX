@@ -4,12 +4,12 @@
 -- ==================== 00_boot.lua ====================
 --[[
     SKX Hub — Blox Fruits
-    v1.0 — release (stage 7: stabilization + v1.0)
+    v1.1 — stage 8: ESP boxes/tracers, VirtualUser click attack, farm Quests/Mobs modes
     Fragment 00_boot: services, lifecycle, logger, utils, scheduler, dump helpers.
 ]]
 
-local SKX_VERSION = "v1.0"
-local SKX_STAGE = 7
+local SKX_VERSION = "v1.1"
+local SKX_STAGE = 8
 local SKX_DUMP_PREFIX = "SKX_diag_"
 local SKX_PLACES = {
     [2753915549] = 1,
@@ -522,7 +522,7 @@ local SKX_STRINGS = {
         flygui_speed = "Скорость",
         combat_section_title = "Бой — базовые примитивы",
         combat_tip_title = "Авто-удар",
-        combat_tip_desc = "Бьёт ближайшего моба в радиусе выбранным инструментом (Tool:Activate). Персонаж не двигается.",
+        combat_tip_desc = "Бьёт ближайшего моба в радиусе выбранным инструментом (Tool:Activate + клик VirtualUser). Персонаж не двигается.",
         combat_auto_toggle = "Авто-удар по ближайшему",
         combat_auto_desc = "Каждые 0.4 с атакует ближайшего моба в радиусе.",
         combat_range_slider = "Радиус боя",
@@ -574,7 +574,7 @@ local SKX_STRINGS = {
         theme_indigo = "Индиго",
         home_section_title = "SKX Hub — Blox Fruits",
         home_build_title = "Сборка %s — этап %d",
-        home_build_desc = "v1: Фарм (Auto Farm, авто-статы/абилки/команда/коды, Bring Mobs, Fast Attack, выбор оружия), Фрукты (Fruit Sniper, авто-еда/склад), ESP, Телепорты, Движение (Fly GUI, WalkSpeed, JumpPower, Inf Jump, No-Clip, Anti-AFK, Anti-Fall) и Настройки (язык, темы, конфиг, клавиша меню, FPS Boost, Rejoin, Unload).",
+        home_build_desc = "v1.1: Фарм (Auto Farm с режимами «Квесты»/«Мобы», авто-статы/абилки/команда/коды, Bring Mobs, Fast Attack, выбор оружия, удар с кликом VirtualUser), Фрукты (Fruit Sniper, авто-еда/склад), ESP (метки, боксы, трейлы), Телепорты, Движение (Fly GUI, WalkSpeed, JumpPower, Inf Jump, No-Clip, Anti-AFK, Anti-Fall) и Настройки (язык, темы, конфиг, клавиша меню, FPS Boost, Rejoin, Unload).",
         home_session_title = "Сессия",
         home_session_desc = "Игрок: %s | PlaceId: %d | %s",
         sea_n = "Море %d",
@@ -621,7 +621,10 @@ local SKX_STRINGS = {
         farm_hover_slider = "Высота над мобом",
         farm_hover_slider_desc = "На сколько студов выше моба висит персонаж при атаке.",
         farm_status_title = "Статус фарма",
-        farm_status_tpl = "Ур. %d | Квест: %s | Цель: %s | Мобы: %d | %s",
+        farm_status_tpl = "Ур. %d | %s | Цель: %s | Мобы: %d | %s",
+        farm_status_quest_tpl = "Квест: %s (%s)",
+        farm_status_mobs_tpl = "Мобы: %s",
+        farm_kills_tpl = "Убито: %d",
         farm_status_none = "—",
         farm_st_off = "выключен",
         farm_st_wait_char = "ждём персонажа",
@@ -636,6 +639,15 @@ local SKX_STRINGS = {
         farm_st_wait_mobs = "ждём появления мобов: %s",
         farm_st_no_tool = "нет оружия для атаки",
         farm_st_error = "ошибка: %s",
+        farm_st_idle = "подготовка...",
+        farm_st_mob_auto = "не нашёл подходящего моба для авто-режима (ур. %d)",
+        farm_mode_dropdown = "Режим фарма",
+        farm_mode_dropdown_desc = "Квесты — брать квесты у NPC и выполнять их. Мобы — бить выбранного моба без квестов (удобно для прокачки).",
+        farm_mode_quests = "Квесты",
+        farm_mode_mobs = "Мобы",
+        farm_mob_dropdown = "Моб (для режима «Мобы»)",
+        farm_mob_dropdown_desc = "Авто — выбирает моба по уровню персонажа (сначала живые рядом, потом ближайший спавн). Или выбери конкретного моба из списка спавнов.",
+        farm_mob_auto = "Авто (по уровню)",
         farm_dump_btn = "Дамп фарма",
         farm_dump_btn_desc = "Сохраняет SKX_diag_farm.txt: статы, мобов, спавны, HUD квеста, последние ответы CommF_.",
         farm_dump_notify_title = "Дамп фарма",
@@ -741,7 +753,7 @@ local SKX_STRINGS = {
         combat_weapon_gun = "Gun (пистолет)",
         esp_section_title = "ESP — метки на экране",
         esp_tip_title = "Как работает",
-        esp_tip_desc = "Рисует текстовые метки (имя и дистанция) через Drawing над мобами, игроками и фруктами на земле.",
+        esp_tip_desc = "Рисует метки (имя и дистанция), боксы и трейлы через Drawing над мобами, игроками и фруктами на земле.",
         esp_mobs_toggle = "Мобы (workspace.Enemies)",
         esp_mobs_desc = "Метки над живыми мобами рядом с игроком.",
         esp_players_toggle = "Игроки",
@@ -754,6 +766,10 @@ local SKX_STRINGS = {
         esp_status_tpl = "Активно: %s | Дистанция: %d | На экране: %d | Drawing: %s",
         esp_off = "выкл",
         esp_no_drawing = "нет Drawing",
+        esp_boxes_toggle = "Боксы вокруг целей",
+        esp_boxes_desc = "Рисует прямоугольник (Drawing Square) вокруг bounding box моба, игрока или фрукта.",
+        esp_tracers_toggle = "Трейлы к целям",
+        esp_tracers_desc = "Рисует линию (Drawing Line) от низа экрана к каждой цели.",
         tp_section_title = "Телепорты",
         tp_tip_title = "Как работает",
         tp_tip_desc = "Мгновенный телепорт (CFrame) или плавный перелёт (Tween + BodyVelocity, чтобы не падать) к локациям из _WorldOrigin.Locations, NPC, спавнам мобов и квест-гиверу. NPC и локации подгружаются по мере стриминга — обновляй списки кнопкой.",
@@ -851,7 +867,7 @@ local SKX_STRINGS = {
         flygui_speed = "Speed",
         combat_section_title = "Combat — basic primitives",
         combat_tip_title = "Auto attack",
-        combat_tip_desc = "Hits the nearest mob in range with the selected tool (Tool:Activate). The character does not move.",
+        combat_tip_desc = "Hits the nearest mob in range with the selected tool (Tool:Activate + VirtualUser click). The character does not move.",
         combat_auto_toggle = "Auto attack nearest",
         combat_auto_desc = "Attacks the nearest mob in range every 0.4 s.",
         combat_range_slider = "Combat range",
@@ -903,7 +919,7 @@ local SKX_STRINGS = {
         theme_indigo = "Indigo",
         home_section_title = "SKX Hub — Blox Fruits",
         home_build_title = "Build %s — stage %d",
-        home_build_desc = "v1: Farm (Auto Farm, auto stats/abilities/team/codes, Bring Mobs, Fast Attack, weapon choice), Fruits (Fruit Sniper, auto eat/store), ESP, Teleports, Movement (Fly GUI, WalkSpeed, JumpPower, Inf Jump, No-Clip, Anti-AFK, Anti-Fall) and Settings (language, themes, config, menu key, FPS Boost, Rejoin, Unload).",
+        home_build_desc = "v1.1: Farm (Auto Farm with Quests/Mobs modes, auto stats/abilities/team/codes, Bring Mobs, Fast Attack, weapon choice, VirtualUser click attack), Fruits (Fruit Sniper, auto eat/store), ESP (labels, boxes, tracers), Teleports, Movement (Fly GUI, WalkSpeed, JumpPower, Inf Jump, No-Clip, Anti-AFK, Anti-Fall) and Settings (language, themes, config, menu key, FPS Boost, Rejoin, Unload).",
         home_session_title = "Session",
         home_session_desc = "Player: %s | PlaceId: %d | %s",
         sea_n = "Sea %d",
@@ -950,7 +966,10 @@ local SKX_STRINGS = {
         farm_hover_slider = "Hover height above mob",
         farm_hover_slider_desc = "How many studs above the mob the character hovers while attacking.",
         farm_status_title = "Farm status",
-        farm_status_tpl = "Lv. %d | Quest: %s | Goal: %s | Mobs: %d | %s",
+        farm_status_tpl = "Lv. %d | %s | Goal: %s | Mobs: %d | %s",
+        farm_status_quest_tpl = "Quest: %s (%s)",
+        farm_status_mobs_tpl = "Mobs: %s",
+        farm_kills_tpl = "Killed: %d",
         farm_status_none = "—",
         farm_st_off = "off",
         farm_st_wait_char = "waiting for character",
@@ -965,6 +984,15 @@ local SKX_STRINGS = {
         farm_st_wait_mobs = "waiting for mobs to spawn: %s",
         farm_st_no_tool = "no weapon to attack",
         farm_st_error = "error: %s",
+        farm_st_idle = "preparing...",
+        farm_st_mob_auto = "no suitable mob for auto mode (Lv. %d)",
+        farm_mode_dropdown = "Farm mode",
+        farm_mode_dropdown_desc = "Quests — take quests from NPCs and complete them. Mobs — attack the selected mob without quests (handy for grinding).",
+        farm_mode_quests = "Quests",
+        farm_mode_mobs = "Mobs",
+        farm_mob_dropdown = "Mob (Mobs mode)",
+        farm_mob_dropdown_desc = "Auto — picks a mob by character level (living enemies nearby first, then nearest spawn). Or pick a specific mob from the spawn list.",
+        farm_mob_auto = "Auto (by level)",
         farm_dump_btn = "Farm dump",
         farm_dump_btn_desc = "Saves SKX_diag_farm.txt: stats, mobs, spawns, quest HUD, last CommF_ replies.",
         farm_dump_notify_title = "Farm dump",
@@ -1070,7 +1098,7 @@ local SKX_STRINGS = {
         combat_weapon_gun = "Gun",
         esp_section_title = "ESP — screen labels",
         esp_tip_title = "How it works",
-        esp_tip_desc = "Draws text labels (name and distance) via Drawing over mobs, players and fruits on the ground.",
+        esp_tip_desc = "Draws text labels (name and distance), boxes and tracers via Drawing over mobs, players and fruits on the ground.",
         esp_mobs_toggle = "Mobs (workspace.Enemies)",
         esp_mobs_desc = "Labels over living mobs near the player.",
         esp_players_toggle = "Players",
@@ -1083,6 +1111,10 @@ local SKX_STRINGS = {
         esp_status_tpl = "Active: %s | Distance: %d | On screen: %d | Drawing: %s",
         esp_off = "off",
         esp_no_drawing = "no Drawing",
+        esp_boxes_toggle = "Boxes around targets",
+        esp_boxes_desc = "Draws a rectangle (Drawing Square) around the bounding box of a mob, player or fruit.",
+        esp_tracers_toggle = "Tracers to targets",
+        esp_tracers_desc = "Draws a line (Drawing Line) from the bottom of the screen to each target.",
         tp_section_title = "Teleports",
         tp_tip_title = "How it works",
         tp_tip_desc = "Instant teleport (CFrame) or smooth travel (Tween + BodyVelocity so you do not fall) to _WorldOrigin.Locations, NPCs, mob spawns and the quest giver. NPCs and locations stream in — refresh the lists with the button.",
@@ -4645,6 +4677,9 @@ local SkxFarm = {
         Auto = false,
         Speed = 280,
         Hover = 5,
+        Mode = "Quests", -- "Quests" (default) or "Mobs"
+        MobChoice = "Auto", -- "Auto" or a mob base name from _WorldOrigin.EnemySpawns
+        MobName = nil, -- current target mob resolved in Mobs mode
         Entry = nil,
         Kills = {},
         Killed = 0,
@@ -5152,6 +5187,293 @@ function SkxFarm.NearestSpawn(entry, rootPos)
 end
 
 ------------------------------------------------------------------------
+-- Mob mode helpers (Mobs mode: grind a chosen mob without quests)
+------------------------------------------------------------------------
+-- Spawn names look like "Bandit [Lv. 5]" or "Cyborg [Lv. 675] [Boss]"
+-- ([VERIFIED: 2026-12-28, Xeno] via SKX_diag_farm.txt EnemySpawns dump).
+function SkxFarm.ParseSpawnName(name)
+    local raw = tostring(name or "")
+    local base, lvl = raw:match("^(.-)%s*%[Lv%.?%s*(%d+)%]")
+    if base then
+        base = base:gsub("%s+$", "")
+    else
+        base = raw:gsub("%s*%[Lv%.?%s*%d+%]%s*$", ""):gsub("%s+$", "")
+    end
+    local boss = string.find(raw, "[Boss]", 1, true) ~= nil
+    return base, tonumber(lvl), boss
+end
+
+-- Unique mobs from workspace._WorldOrigin.EnemySpawns (cached briefly).
+function SkxFarm.MobList(force)
+    local now = os.clock()
+    if not force and SkxFarm.MobCache and (now - (SkxFarm.MobCacheAt or 0)) < 5 then
+        return SkxFarm.MobCache
+    end
+    local map = {}
+    local spawns = SkxFarm.GetSpawnsFolder()
+    if spawns then
+        local ok, children = pcall(function()
+            return spawns:GetChildren()
+        end)
+        if ok and children then
+            for _, c in ipairs(children) do
+                local base, lvl, boss = SkxFarm.ParseSpawnName(c.Name)
+                if base and base ~= "" then
+                    local e = map[base]
+                    if not e then
+                        e = { Name = base, Level = lvl or 0, Boss = boss == true, Count = 0 }
+                        map[base] = e
+                    end
+                    e.Count = e.Count + 1
+                    if boss then
+                        e.Boss = true
+                    end
+                    if lvl and (e.Level == 0 or lvl > e.Level) then
+                        e.Level = lvl
+                    end
+                end
+            end
+        end
+    end
+    local list = {}
+    for _, e in pairs(map) do
+        list[#list + 1] = e
+    end
+    table.sort(list, function(a, b)
+        if a.Level ~= b.Level then
+            return a.Level < b.Level
+        end
+        return a.Name < b.Name
+    end)
+    SkxFarm.MobCache = list
+    SkxFarm.MobCacheAt = now
+    return list
+end
+
+function SkxFarm.ScanMobEnemies(mobName, rootPos)
+    local enemies = SkxFarm.GetEnemiesFolder()
+    if not enemies then
+        return 0, nil
+    end
+    local ok, children = pcall(function()
+        return enemies:GetChildren()
+    end)
+    if not ok or not children then
+        return 0, nil
+    end
+    local count, nearest, nearestDist = 0, nil, math.huge
+    for _, model in ipairs(children) do
+        if SkxFarm.NameMatches(model.Name, mobName) then
+            local info = SkxFarm.EnemyInfo(model)
+            if info then
+                local dist = math.huge
+                if rootPos then
+                    local dok, d = pcall(function()
+                        return (info.Root.Position - rootPos).Magnitude
+                    end)
+                    if dok and type(d) == "number" then
+                        dist = d
+                    end
+                end
+                count = count + 1
+                if dist < nearestDist then
+                    nearest, nearestDist = info, dist
+                end
+            end
+        end
+    end
+    return count, nearest
+end
+
+function SkxFarm.NearestMobSpawn(mobName, rootPos)
+    local spawns = SkxFarm.GetSpawnsFolder()
+    if not spawns then
+        return nil, nil
+    end
+    local ok, children = pcall(function()
+        return spawns:GetChildren()
+    end)
+    if not ok or not children then
+        return nil, nil
+    end
+    local bestPos, bestName, bestDist = nil, nil, math.huge
+    for _, c in ipairs(children) do
+        local base = SkxFarm.ParseSpawnName(c.Name)
+        if SkxFarm.NameMatches(base or c.Name, mobName) then
+            local pos = SkxFarm.SpawnPosition(c)
+            if pos then
+                local d = 0
+                if rootPos then
+                    local dok, res = pcall(function()
+                        return (pos - rootPos).Magnitude
+                    end)
+                    d = dok and res or 0
+                end
+                if d < bestDist then
+                    bestPos, bestName, bestDist = pos, c.Name, d
+                end
+            end
+        end
+    end
+    return bestPos, bestName
+end
+
+-- Picks a mob for "Auto": living enemies near the player with level <= level + 5
+-- (highest level first, then nearest), else the highest-level non-boss spawn entry
+-- <= level + 5 (tie-break nearest spawn).
+function SkxFarm.PickMobAuto(level, rootPos)
+    level = tonumber(level) or 1
+    local list = SkxFarm.MobList()
+    local maxLevel = level + 5
+    local bestName, bestLevel, bestDist = nil, -1, math.huge
+    local enemies = SkxFarm.GetEnemiesFolder()
+    if enemies then
+        local ok, children = pcall(function()
+            return enemies:GetChildren()
+        end)
+        if ok and children then
+            for _, model in ipairs(children) do
+                local info = SkxFarm.EnemyInfo(model)
+                if info then
+                    local entry = nil
+                    if #list == 0 then
+                        entry = { Name = model.Name, Level = 0, Boss = false }
+                    else
+                        for _, e in ipairs(list) do
+                            if SkxFarm.NameMatches(model.Name, e.Name) then
+                                entry = e
+                                break
+                            end
+                        end
+                    end
+                    if entry and not entry.Boss and entry.Level <= maxLevel then
+                        local d = math.huge
+                        if rootPos then
+                            local dok, res = pcall(function()
+                                return (info.Root.Position - rootPos).Magnitude
+                            end)
+                            if dok then
+                                d = res
+                            end
+                        end
+                        if entry.Level > bestLevel or (entry.Level == bestLevel and d < bestDist) then
+                            bestName, bestLevel, bestDist = entry.Name, entry.Level, d
+                        end
+                    end
+                end
+            end
+        end
+    end
+    if bestName then
+        return bestName, bestLevel
+    end
+    if #list == 0 then
+        return nil
+    end
+    local bestEntry, bestSpawnDist = nil, math.huge
+    for _, e in ipairs(list) do
+        if not e.Boss and e.Level > 0 and e.Level <= maxLevel then
+            local d = math.huge
+            local pos = SkxFarm.NearestMobSpawn(e.Name, rootPos)
+            if pos and rootPos then
+                local dok, res = pcall(function()
+                    return (pos - rootPos).Magnitude
+                end)
+                if dok then
+                    d = res
+                end
+            elseif pos then
+                d = 0
+            end
+            if not bestEntry or e.Level > bestEntry.Level or (e.Level == bestEntry.Level and d < bestSpawnDist) then
+                bestEntry, bestSpawnDist = e, d
+            end
+        end
+    end
+    if bestEntry then
+        return bestEntry.Name, bestEntry.Level
+    end
+    return nil
+end
+
+function SkxFarm.MobDropdownValues(list)
+    list = list or SkxFarm.MobList()
+    local values = { { Title = L("farm_mob_auto"), Value = "Auto" } }
+    for _, e in ipairs(list) do
+        local title = ("%s [Lv. %d]"):format(e.Name, tonumber(e.Level) or 0)
+        if e.Boss then
+            title = title .. " [Boss]"
+        end
+        values[#values + 1] = { Title = title, Value = e.Name }
+    end
+    return values
+end
+
+function SkxFarm.RefreshMobDropdown(force)
+    local ui = SkxFarm.UI
+    local dd = ui and ui.MobDropdown
+    if not dd then
+        return
+    end
+    local list = SkxFarm.MobList()
+    local sig = tostring(L("farm_mob_auto"))
+    for _, e in ipairs(list) do
+        sig = sig .. "|" .. tostring(e.Name) .. ":" .. tostring(e.Level) .. (e.Boss and "b" or "")
+    end
+    if not force and sig == SkxFarm.MobDropdownSig then
+        return
+    end
+    SkxFarm.MobDropdownSig = sig
+    local values = SkxFarm.MobDropdownValues(list)
+    local choice = tostring(SkxFarm.State.MobChoice or "Auto")
+    local selected = values[1]
+    for _, v in ipairs(values) do
+        if v.Value == choice then
+            selected = v
+            break
+        end
+    end
+    -- Refresh/Select fire the element callback again; suppress it while rebuilding.
+    SkxFarm.SuppressMobCallback = true
+    pcall(function()
+        dd:Refresh(values)
+    end)
+    pcall(function()
+        dd:Select(selected)
+    end)
+    SkxFarm.SuppressMobCallback = false
+end
+
+function SkxFarm.SetMode(mode)
+    local value = tostring(mode or "Quests")
+    if value ~= "Mobs" and value ~= "Quests" then
+        value = "Quests"
+    end
+    if SkxFarm.State.Mode == value then
+        return
+    end
+    SkxFarm.State.Mode = value
+    SkxFarm.State.Entry = nil
+    SkxFarm.State.Kills = {}
+    SkxFarm.State.Killed = 0
+    SkxFarm.State.MobName = nil
+    SkxFarm.State.MobsNear = 0
+    SkxFarm.State.MobChoice = SkxFarm.State.MobChoice or "Auto"
+    SkxFarm.SetStatus(SkxFarm.State.Auto and "farm_st_idle" or "farm_st_off")
+    log("farm: mode -> " .. value)
+end
+
+function SkxFarm.SetMobChoice(name)
+    local value = tostring(name or "Auto")
+    if value == "" then
+        value = "Auto"
+    end
+    SkxFarm.State.MobChoice = value
+    SkxFarm.State.MobName = nil
+    log("farm: mob -> " .. value)
+end
+
+------------------------------------------------------------------------
 -- Movement / attack
 ------------------------------------------------------------------------
 function SkxFarm.Float(root)
@@ -5319,9 +5641,14 @@ function SkxFarm.KillMob(entry, info)
     end
     if attacked and dead and SkxFarm.State.Auto then
         local key = task and task.Mob or "?"
+        local need = task and task.Count or 0
         SkxFarm.State.Kills[key] = (SkxFarm.State.Kills[key] or 0) + 1
         SkxFarm.State.Killed = SkxFarm.State.Killed + 1
-        log(("farm: killed %s (%s %d/%d)"):format(tostring(mob and mob.Name or key), key, SkxFarm.State.Kills[key], task and task.Count or 0))
+        if need > 0 then
+            log(("farm: killed %s (%s %d/%d)"):format(tostring(mob and mob.Name or key), key, SkxFarm.State.Kills[key], need))
+        else
+            log(("farm: killed %s (%s %d)"):format(tostring(mob and mob.Name or key), key, SkxFarm.State.Kills[key]))
+        end
     end
     return dead
 end
@@ -5378,11 +5705,64 @@ function SkxFarm.FindQuestGiver(entry)
     return nil
 end
 
+-- Mobs mode: attack the chosen mob (or auto-picked by level), travel to its
+-- nearest spawn point when none are alive. No quest remotes are called.
+function SkxFarm.TickMobs(root)
+    local st = SkxFarm.State
+    local level = SkxFarm.Level()
+    local choice = tostring(st.MobChoice or "Auto")
+    local targetName
+    if choice == "Auto" then
+        targetName = SkxFarm.PickMobAuto(level, root and root.Position)
+    else
+        targetName = choice
+    end
+    if not targetName or targetName == "" then
+        st.MobName = nil
+        st.MobsNear = 0
+        SkxFarm.SetStatus("farm_st_mob_auto", level)
+        task.wait(0.8)
+        return
+    end
+    st.MobName = targetName
+    local count, nearest = SkxFarm.ScanMobEnemies(targetName, root and root.Position)
+    st.MobsNear = count
+    if nearest then
+        nearest.Task = { Mob = targetName, Count = 0 }
+        SkxFarm.SetStatus("farm_st_killing", nearest.Name)
+        SkxFarm.KillMob(nil, nearest)
+        return
+    end
+    local spawnPos, spawnName = SkxFarm.NearestMobSpawn(targetName, root and root.Position)
+    if spawnPos then
+        local _, _, r2 = SkxFarm.GetCharacter()
+        if r2 then
+            local d = 0
+            pcall(function()
+                d = (spawnPos - r2.Position).Magnitude
+            end)
+            if d > 10 then
+                SkxFarm.SetStatus("farm_st_to_spawn", spawnName or targetName)
+                SkxFarm.MoveTo(CFrame.new(spawnPos + Vector3.new(0, 5, 0)))
+            else
+                SkxFarm.SetStatus("farm_st_wait_mobs", spawnName or targetName)
+            end
+        end
+    else
+        SkxFarm.SetStatus("farm_st_no_spawn", targetName)
+    end
+    task.wait(0.5)
+end
+
 function SkxFarm.Tick()
     local char, hum, root = SkxFarm.GetCharacter()
     if not root or not hum or hum.Health <= 0 then
         SkxFarm.SetStatus("farm_st_wait_char")
         task.wait(0.4)
+        return
+    end
+    if SkxFarm.State.Mode == "Mobs" then
+        SkxFarm.TickMobs(root)
         return
     end
     local level = SkxFarm.Level()
@@ -5817,6 +6197,24 @@ function SkxFarm.BuildDump()
     local cur = SkxFarm.State.Entry
     add("farm entry: " .. (cur and (cur.Quest .. "#" .. tostring(cur.Stage)) or "nil"))
     add("kills: " .. SkxFarm.TaskProgressText(cur or entry))
+    add(("mode: %s | mob choice: %s | target mob: %s | killed: %s"):format(
+        tostring(SkxFarm.State.Mode),
+        tostring(SkxFarm.State.MobChoice),
+        tostring(SkxFarm.State.MobName),
+        tostring(SkxFarm.State.Killed)
+    ))
+    local mobList = SkxFarm.MobList(true)
+    add("mob list: " .. tostring(#mobList) .. " (EnemySpawns)")
+    local mobParts = {}
+    for i = 1, math.min(#mobList, 80) do
+        local e = mobList[i]
+        mobParts[#mobParts + 1] = ("%s [Lv. %d]%s"):format(e.Name, tonumber(e.Level) or 0, e.Boss and " [Boss]" or "")
+    end
+    if #mobParts > 0 then
+        add("  " .. table.concat(mobParts, ", "))
+    end
+    local autoMob, autoLvl = SkxFarm.PickMobAuto(SkxFarm.Level())
+    add("auto mob pick: " .. tostring(autoMob) .. " [Lv. " .. tostring(autoLvl or "-") .. "]")
     add("status: " .. tostring(SkxFarm.State.StatusKey) .. " | " .. SkxFarm.StatusText())
     add("last start result: " .. tostring(SkxFarm.State.LastStartResult))
     if SkxFarm.State.LastRemote then
@@ -6020,10 +6418,16 @@ function SkxFarm.RefreshPanels()
     end
     local entry = st.Entry
     local questText = L("farm_status_none")
-    if entry then
-        questText = ("%s (%s #%d)"):format(entry.Name, entry.Quest, entry.Stage)
+    local goalText = SkxFarm.TaskProgressText(entry)
+    if st.Mode == "Mobs" then
+        local target = st.MobName or (tostring(st.MobChoice or "Auto") ~= "Auto" and st.MobChoice or L("farm_status_none"))
+        questText = L("farm_status_mobs_tpl", tostring(target))
+        goalText = L("farm_kills_tpl", tonumber(st.Killed) or 0)
+    elseif entry then
+        questText = L("farm_status_quest_tpl", entry.Name, entry.Quest .. " #" .. tostring(entry.Stage))
     end
-    local autoDesc = L("farm_status_tpl", SkxFarm.Level(), questText, SkxFarm.TaskProgressText(entry), st.MobsNear or 0, SkxFarm.StatusText())
+    SkxFarm.RefreshMobDropdown(false)
+    local autoDesc = L("farm_status_tpl", SkxFarm.Level(), questText, goalText, st.MobsNear or 0, SkxFarm.StatusText())
     setPara(ui.AutoStatus, "farm_status_title", autoDesc)
     setPara(ui.StatsStatus, "farm_stats_status_title", L("farm_stats_status_tpl", SkxFarm.Points(), tostring(st.StatName), st.StatsAdded or 0))
     setPara(ui.AbilStatus, "farm_abil_status_title", L("farm_abil_status_tpl", SkxFarm.Beli(), SkxFarm.AbilityLabel("Geppo"), SkxFarm.AbilityLabel("Buso"), SkxFarm.AbilityLabel("Soru")))
@@ -6078,6 +6482,53 @@ if FarmAutoTab then
                     Icon = "sprout",
                 })
             end)
+            SkxFarm.RefreshPanels()
+        end,
+    })
+    local modeValues = {
+        { Title = L("farm_mode_quests"), Value = "Quests" },
+        { Title = L("farm_mode_mobs"), Value = "Mobs" },
+    }
+    UI.ModeDropdown = UI.AutoSection:Dropdown({
+        Title = L("farm_mode_dropdown"),
+        Desc = L("farm_mode_dropdown_desc"),
+        Icon = "list",
+        Values = modeValues,
+        Value = modeValues[1],
+        MenuWidth = 180,
+        Callback = function(selected)
+            if not alive() then
+                return
+            end
+            local v = SkxFarm.DropdownValue(selected, SkxFarm.State.Mode)
+            if (v == "Quests" or v == "Mobs") and v ~= SkxFarm.State.Mode then
+                SkxFarm.SetMode(v)
+                SkxFarm.RefreshPanels()
+            end
+        end,
+    })
+    UI.MobDropdown = UI.AutoSection:Dropdown({
+        Title = L("farm_mob_dropdown"),
+        Desc = L("farm_mob_dropdown_desc"),
+        Icon = "skull",
+        Values = SkxFarm.MobDropdownValues(),
+        Value = { Title = L("farm_mob_auto"), Value = "Auto" },
+        MenuWidth = 220,
+        Callback = function(selected)
+            if not alive() then
+                return
+            end
+            if SkxFarm.SuppressMobCallback then
+                return
+            end
+            local v = SkxFarm.DropdownValue(selected, SkxFarm.State.MobChoice)
+            -- WindUI Dropdown:Refresh/Select invokes the element callback again with the
+            -- current Value; ignore it so RefreshMobDropdown does not recurse.
+            if v == SkxFarm.State.MobChoice then
+                return
+            end
+            SkxFarm.SetMobChoice(v)
+            SkxFarm.RefreshMobDropdown(true)
             SkxFarm.RefreshPanels()
         end,
     })
@@ -6317,6 +6768,8 @@ if FarmAutoTab then
         setSection(UI.AutoSection, "farm_af_section_title")
         setEl(UI.AutoTip, "farm_tip_title", "farm_tip_desc")
         setEl(UI.AutoToggle, "farm_toggle", "farm_toggle_desc")
+        setEl(UI.ModeDropdown, "farm_mode_dropdown", "farm_mode_dropdown_desc")
+        setEl(UI.MobDropdown, "farm_mob_dropdown", "farm_mob_dropdown_desc")
         setEl(UI.SpeedSlider, "farm_speed_slider", "farm_speed_slider_desc")
         setEl(UI.HoverSlider, "farm_hover_slider", "farm_hover_slider_desc")
         setEl(UI.DumpBtn, "farm_dump_btn", "farm_dump_btn_desc")
@@ -6333,6 +6786,26 @@ if FarmAutoTab then
         setEl(UI.TeamDropdown, "farm_team_dropdown", "farm_team_dropdown_desc")
         setSection(UI.CodesSection, "farm_codes_section_title")
         setEl(UI.CodesToggle, "farm_codes_toggle", "farm_codes_toggle_desc")
+        -- Dropdown option labels ("Auto", mode names) depend on the language: rebuild them.
+        pcall(function()
+            if UI.ModeDropdown and type(UI.ModeDropdown.Refresh) == "function" then
+                local values = {
+                    { Title = L("farm_mode_quests"), Value = "Quests" },
+                    { Title = L("farm_mode_mobs"), Value = "Mobs" },
+                }
+                UI.ModeDropdown:Refresh(values)
+                local cur = values[1]
+                for _, v in ipairs(values) do
+                    if v.Value == SkxFarm.State.Mode then
+                        cur = v
+                        break
+                    end
+                end
+                UI.ModeDropdown:Select(cur)
+            end
+        end)
+        SkxFarm.MobDropdownSig = nil
+        SkxFarm.RefreshMobDropdown(true)
         SkxFarm.RefreshPanels()
     end)
 end
@@ -6392,6 +6865,18 @@ if env.SKX then
         PickQuest = SkxFarm.PickQuest,
         Invoke = SkxFarm.Invoke,
         SetAuto = SkxFarm.SetAuto,
+        SetMode = SkxFarm.SetMode,
+        SetMobChoice = SkxFarm.SetMobChoice,
+        ParseSpawnName = SkxFarm.ParseSpawnName,
+        MobList = SkxFarm.MobList,
+        MobDropdownValues = SkxFarm.MobDropdownValues,
+        RefreshMobDropdown = SkxFarm.RefreshMobDropdown,
+        ScanMobEnemies = SkxFarm.ScanMobEnemies,
+        NearestMobSpawn = SkxFarm.NearestMobSpawn,
+        PickMobAuto = SkxFarm.PickMobAuto,
+        TickMobs = SkxFarm.TickMobs,
+        Tick = SkxFarm.Tick,
+        RefreshPanels = SkxFarm.RefreshPanels,
         StatsTick = SkxFarm.StatsTick,
         AbilitiesTick = SkxFarm.AbilitiesTick,
         TeamTick = SkxFarm.TeamTick,
@@ -6423,6 +6908,7 @@ local CombatState = {
     FastAttack = false,
     BringMobs = false,
     WeaponMode = "Auto",
+    LastClickError = nil,
 }
 
 local function CombatGetCharacter()
@@ -6563,6 +7049,64 @@ local function CombatFace(root, targetPos)
     end)
 end
 
+local function CombatGetVirtualUser()
+    local okGlobal, vu = pcall(function()
+        return VirtualUser
+    end)
+    if okGlobal and vu then
+        return vu
+    end
+    local okSvc, svc = pcall(function()
+        return game:GetService("VirtualUser")
+    end)
+    if okSvc and svc then
+        return svc
+    end
+    return nil
+end
+
+-- Tool:Activate() alone does not attack in Blox Fruits: the client listens for mouse
+-- button input, so emulate a left click at the center of the screen via VirtualUser
+-- (reference kaitun killMob: tool:Activate() + VirtualUser:Button1Down/Button1Up).
+-- [UNVERIFIED] in Xeno (stage 8): expecting melee/fruit hits to register with the click.
+local function CombatClick()
+    local vu = CombatGetVirtualUser()
+    if not vu then
+        return false, "no VirtualUser"
+    end
+    local pos = Vector2.new(640, 360)
+    local camera = workspace.CurrentCamera
+    if camera then
+        local okVp, vp = pcall(function()
+            return camera.ViewportSize
+        end)
+        if okVp and vp then
+            pos = Vector2.new(vp.X * 0.5, vp.Y * 0.5)
+        end
+    end
+    pcall(function()
+        if type(vu.CaptureController) == "function" then
+            vu:CaptureController()
+        end
+    end)
+    local okDown = pcall(function()
+        vu:Button1Down(pos)
+    end)
+    local okUp = pcall(function()
+        vu:Button1Up(pos)
+    end)
+    if okDown and okUp then
+        return true
+    end
+    local okClick = pcall(function()
+        vu:ClickButton1(pos)
+    end)
+    if okClick then
+        return true
+    end
+    return false, tostring(okDown and "Button1Up failed" or "Button1Down failed")
+end
+
 local function CombatAttackTool(tool, hum)
     if not tool then
         return false, "no_tool"
@@ -6578,12 +7122,23 @@ local function CombatAttackTool(tool, hum)
         if not okEquip then
             return false, "equip failed: " .. tostring(equipErr)
         end
+        -- Let the client register the newly equipped tool before activating it.
+        pcall(function()
+            task.wait(0.05)
+        end)
     end
     local okActivate, activateErr = pcall(function()
         tool:Activate()
     end)
     if not okActivate then
         return false, tostring(activateErr)
+    end
+    local clickOk, clickErr = CombatClick()
+    if clickOk then
+        CombatState.LastClickError = nil
+    else
+        -- Activation itself succeeded; keep the attack result but remember the click error.
+        CombatState.LastClickError = tostring(clickErr)
     end
     return true, tool.Name
 end
@@ -6693,6 +7248,7 @@ if env.SKX then
         PickTool = CombatPickTool,
         ToolKind = CombatToolKind,
         AttackTool = CombatAttackTool,
+        Click = CombatClick,
         AttackNearest = CombatAttackNearest,
         BringMobs = CombatBringMobs,
         BringMobsTo = CombatBringMobs,
@@ -7883,6 +8439,8 @@ local EspState = {
     Mobs = false,
     Players = false,
     Fruits = false,
+    Boxes = false,
+    Tracers = false,
     MaxDist = 2500,
     Count = 0,
 }
@@ -7977,22 +8535,131 @@ local function EspNewText(color)
     return obj
 end
 
-local function EspRemoveDrawing(rec)
-    if not rec or not rec.Drawing then
+local function EspNewSquare(color)
+    local D = EspGetDrawing()
+    if not D then
+        return nil
+    end
+    local ok, obj = pcall(function()
+        return D.new("Square")
+    end)
+    if not ok or not obj then
+        return nil
+    end
+    pcall(function()
+        obj.Color = color
+    end)
+    pcall(function()
+        obj.Thickness = 2
+    end)
+    pcall(function()
+        obj.Filled = false
+    end)
+    pcall(function()
+        obj.Transparency = 1
+    end)
+    pcall(function()
+        obj.Visible = false
+    end)
+    return obj
+end
+
+local function EspNewLine(color)
+    local D = EspGetDrawing()
+    if not D then
+        return nil
+    end
+    local ok, obj = pcall(function()
+        return D.new("Line")
+    end)
+    if not ok or not obj then
+        return nil
+    end
+    pcall(function()
+        obj.Color = color
+    end)
+    pcall(function()
+        obj.Thickness = 1
+    end)
+    pcall(function()
+        obj.Transparency = 1
+    end)
+    pcall(function()
+        obj.Visible = false
+    end)
+    return obj
+end
+
+local function EspRemoveObj(rec, key)
+    local obj = rec and rec[key]
+    if not obj then
         return
     end
     pcall(function()
-        rec.Drawing.Visible = false
+        obj.Visible = false
     end)
     local ok = pcall(function()
-        rec.Drawing:Remove()
+        obj:Remove()
     end)
     if not ok then
         pcall(function()
-            rec.Drawing:Destroy()
+            obj:Destroy()
         end)
     end
-    rec.Drawing = nil
+    rec[key] = nil
+end
+
+local function EspRemoveDrawing(rec)
+    if not rec then
+        return
+    end
+    EspRemoveObj(rec, "Drawing")
+    EspRemoveObj(rec, "Box")
+    EspRemoveObj(rec, "Tracer")
+end
+
+-- Screen-space box around the target's 3D bounding box. Falls back to a box
+-- centered on the projected point if GetBoundingBox is unavailable.
+local function EspProjectBox(camera, inst, kind, sp)
+    local ok, cf, size = pcall(function()
+        if kind == "fruit" then
+            local handle = inst:FindFirstChild("Handle") or inst.PrimaryPart
+            if handle and handle.Size then
+                return handle.CFrame, handle.Size
+            end
+        end
+        return inst:GetBoundingBox()
+    end)
+    if not ok or not cf or not size or not cf.PointToWorldSpace then
+        local fallbackPos = Vector2.new(sp.X - 30, sp.Y - 45)
+        return fallbackPos, Vector2.new(60, 80)
+    end
+    local hx, hy, hz = (size.X or 0) * 0.5, (size.Y or 0) * 0.5, (size.Z or 0) * 0.5
+    local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
+    local any = false
+    for _, sx in ipairs({ -1, 1 }) do
+        for _, sy in ipairs({ -1, 1 }) do
+            for _, sz in ipairs({ -1, 1 }) do
+                local world = cf:PointToWorldSpace(Vector3.new(sx * hx, sy * hy, sz * hz))
+                local pok, v = pcall(function()
+                    return camera:WorldToViewportPoint(world)
+                end)
+                if pok and v and v.Z > 0 then
+                    any = true
+                    if v.X < minX then minX = v.X end
+                    if v.Y < minY then minY = v.Y end
+                    if v.X > maxX then maxX = v.X end
+                    if v.Y > maxY then maxY = v.Y end
+                end
+            end
+        end
+    end
+    if not any then
+        return nil, nil
+    end
+    local w = math.max(maxX - minX, 10)
+    local h = math.max(maxY - minY, 16)
+    return Vector2.new(minX, minY), Vector2.new(w, h)
 end
 
 function Esp.DestroyAll()
@@ -8137,12 +8804,13 @@ local function EspStep()
             if not rec then
                 local drawing = EspNewText(tgt.Color)
                 if drawing then
-                    rec = { Drawing = drawing, Kind = tgt.Kind, Label = tgt.Label }
+                    rec = { Drawing = drawing, Kind = tgt.Kind, Label = tgt.Label, Color = tgt.Color }
                     EspTracked[tgt.Inst] = rec
                 end
             end
             if rec then
                 rec.Label = tgt.Label
+                rec.Color = tgt.Color
             end
         end
         for inst, rec in pairs(EspTracked) do
@@ -8158,43 +8826,101 @@ local function EspStep()
     end
     local camPos = camera.CFrame.Position
     local maxDist = tonumber(EspState.MaxDist) or 2500
+    local viewport = nil
+    local vpok, vp = pcall(function()
+        return camera.ViewportSize
+    end)
+    if vpok and vp then
+        viewport = vp
+    end
+    local origin = Vector2.new((viewport and viewport.X or 1280) * 0.5, (viewport and viewport.Y or 720))
     local count = 0
     for inst, rec in pairs(EspTracked) do
-        if rec.Drawing then
-            local pos = EspRootOf(inst, rec.Kind)
-            if pos then
-                local okd, dist = pcall(function()
-                    return (pos - camPos).Magnitude
+        -- Create/remove the box and tracer drawings according to the current toggles.
+        if EspState.Boxes then
+            if not rec.Box then
+                rec.Box = EspNewSquare(rec.Color or ESP_COLORS[rec.Kind])
+            end
+        elseif rec.Box then
+            EspRemoveObj(rec, "Box")
+        end
+        if EspState.Tracers then
+            if not rec.Tracer then
+                rec.Tracer = EspNewLine(rec.Color or ESP_COLORS[rec.Kind])
+            end
+        elseif rec.Tracer then
+            EspRemoveObj(rec, "Tracer")
+        end
+        local pos = EspRootOf(inst, rec.Kind)
+        local visible = false
+        local sp = nil
+        if pos then
+            local okd, dist = pcall(function()
+                return (pos - camPos).Magnitude
+            end)
+            dist = okd and dist or math.huge
+            if dist <= maxDist then
+                local pok, res = pcall(function()
+                    return camera:WorldToViewportPoint(pos)
                 end)
-                dist = okd and dist or math.huge
-                if dist <= maxDist then
-                    local pok, sp = pcall(function()
-                        return camera:WorldToViewportPoint(pos)
+                if pok and res and res.Z > 0 then
+                    sp = res
+                    visible = true
+                end
+            end
+        end
+        if visible and sp then
+            local labelPos = Vector2.new(sp.X, sp.Y)
+            if rec.Box then
+                local bp, bs = EspProjectBox(camera, inst, rec.Kind, sp)
+                if bp and bs then
+                    local bok = pcall(function()
+                        rec.Box.Position = bp
+                        rec.Box.Size = bs
+                        rec.Box.Visible = true
                     end)
-                    if pok and sp and sp.Z > 0 then
-                        local dok = pcall(function()
-                            rec.Drawing.Position = Vector2.new(sp.X, sp.Y)
-                            rec.Drawing.Text = rec.Label
-                            rec.Drawing.Visible = true
-                        end)
-                        if dok then
-                            count = count + 1
-                        end
+                    if bok then
+                        labelPos = Vector2.new(bp.X + bs.X * 0.5, bp.Y - 8)
                     else
                         pcall(function()
-                            rec.Drawing.Visible = false
+                            rec.Box.Visible = false
                         end)
                     end
                 else
                     pcall(function()
-                        rec.Drawing.Visible = false
+                        rec.Box.Visible = false
                     end)
                 end
-            else
+            end
+            if rec.Tracer then
                 pcall(function()
-                    rec.Drawing.Visible = false
+                    rec.Tracer.From = origin
+                    rec.Tracer.To = Vector2.new(sp.X, sp.Y)
+                    rec.Tracer.Visible = true
                 end)
             end
+            if rec.Drawing then
+                local dok = pcall(function()
+                    rec.Drawing.Position = labelPos
+                    rec.Drawing.Text = rec.Label
+                    rec.Drawing.Visible = true
+                end)
+                if dok then
+                    count = count + 1
+                end
+            end
+        else
+            pcall(function()
+                if rec.Drawing then
+                    rec.Drawing.Visible = false
+                end
+                if rec.Box then
+                    rec.Box.Visible = false
+                end
+                if rec.Tracer then
+                    rec.Tracer.Visible = false
+                end
+            end)
         end
     end
     EspState.Count = count
@@ -8222,6 +8948,12 @@ function Esp.StatusText()
     if EspState.Fruits then
         on[#on + 1] = L("esp_fruits_toggle")
     end
+    if EspState.Boxes then
+        on[#on + 1] = L("esp_boxes_toggle")
+    end
+    if EspState.Tracers then
+        on[#on + 1] = L("esp_tracers_toggle")
+    end
     local drawingText = Esp.DrawingAvailable() and "OK" or L("esp_no_drawing")
     return L("esp_status_tpl", #on > 0 and table.concat(on, ", ") or L("esp_off"), tonumber(EspState.MaxDist) or 0, EspState.Count or 0, drawingText)
 end
@@ -8245,6 +8977,8 @@ SKXOnUnload(function()
     EspState.Mobs = false
     EspState.Players = false
     EspState.Fruits = false
+    EspState.Boxes = false
+    EspState.Tracers = false
     Esp.DestroyAll()
     if EspRenderConn then
         pcall(function()
@@ -8257,7 +8991,9 @@ end)
 if env.SKX then
     env.SKX.ESP = {
         State = EspState,
+        UI = EspUI,
         Collect = Esp.Collect,
+        Step = EspStep,
         DestroyAll = Esp.DestroyAll,
         DrawingAvailable = Esp.DrawingAvailable,
         StatusText = Esp.StatusText,
@@ -8320,6 +9056,32 @@ if EspTab then
             log("esp: fruits " .. (EspState.Fruits and "ON" or "OFF"))
         end,
     })
+    ui.BoxesToggle = ui.Section:Toggle({
+        Title = L("esp_boxes_toggle"),
+        Desc = L("esp_boxes_desc"),
+        Value = false,
+        Icon = "square",
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            EspState.Boxes = v == true
+            log("esp: boxes " .. (EspState.Boxes and "ON" or "OFF"))
+        end,
+    })
+    ui.TracersToggle = ui.Section:Toggle({
+        Title = L("esp_tracers_toggle"),
+        Desc = L("esp_tracers_desc"),
+        Value = false,
+        Icon = "move-up-right",
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            EspState.Tracers = v == true
+            log("esp: tracers " .. (EspState.Tracers and "ON" or "OFF"))
+        end,
+    })
     ui.DistSlider = ui.Section:Slider({
         Title = L("esp_dist_slider"),
         Desc = L("esp_dist_desc"),
@@ -8354,6 +9116,8 @@ if EspTab then
         setEl(ui.MobsToggle, "esp_mobs_toggle", "esp_mobs_desc")
         setEl(ui.PlayersToggle, "esp_players_toggle", "esp_players_desc")
         setEl(ui.FruitsToggle, "esp_fruits_toggle", "esp_fruits_desc")
+        setEl(ui.BoxesToggle, "esp_boxes_toggle", "esp_boxes_desc")
+        setEl(ui.TracersToggle, "esp_tracers_toggle", "esp_tracers_desc")
         setEl(ui.DistSlider, "esp_dist_slider", "esp_dist_desc")
         Esp.RefreshPanels()
     end)

@@ -5,7 +5,7 @@
 
 - **Репо:** `https://github.com/Skeltx/BloxFruits-SKX` (ветка `main`)
 - **Локально:** `D:\Projects\OpenCode\Roblox\BloxFruits_SKX`
-- **Версия в `src/`:** `v1.0` (release) · **Этап:** 0–3 подтверждены в Xeno · 4 (Auto Farm) ревизия 2 — ждёт проверки · 5 (Фрукты), 6 (ESP + телепорты + движение + настройки), 7 (релиз v1.0) — собраны, ждут проверки в Xeno · **Следующий:** отладка v1.0 в Xeno по чек-листу ниже
+- **Версия в `src/`:** `v1.1` · **Этап:** 0–3 подтверждены в Xeno · 4 (Auto Farm) ревизия 2 — ждёт проверки · 5 (Фрукты), 6 (ESP + телепорты + движение + настройки), 7 (релиз v1.0), 8 (ESP боксы/трейлы, клик VirtualUser, режимы фарма «Квесты»/«Мобы») — собраны, ждут проверки в Xeno · **Следующий:** отладка v1.1 в Xeno по чек-листу ниже
 - **Обновлено:** 2026-12-28
 
 ## Текущий статус
@@ -20,6 +20,7 @@
 | 5. Фрукты | [`stages/05_fruits.md`](stages/05_fruits.md) | завершён (сборка + пуш), ждёт проверки в Xeno | **ждёт** — Fruit Sniper, авто-еда/склад, `SKX_diag_fruits.txt` |
 | 6. ESP + телепорты + прочее | [`stages/06_esp_teleports_utility.md`](stages/06_esp_teleports_utility.md) | завершён (сборка + пуш), ждёт проверки в Xeno | **ждёт** — ESP, телепорты, Anti-AFK/Anti-Fall, FPS Boost/Rejoin/Unload/клавиша меню, Bring Mobs/Fast Attack/выбор оружия |
 | 7. Стабилизация и релиз v1.0 | [`stages/07_release_v1.md`](stages/07_release_v1.md) | завершён (сборка + пуш), ждёт проверки в Xeno | **ждёт** — v1.0: аудит выгрузки (фикс `QuestUpdate`-коннекта), версия v1.0, Home/README |
+| 8. Фиксы теста v1.0 | [`stages/08_fixes_esp_combat_farm.md`](stages/08_fixes_esp_combat_farm.md) | завершён (сборка + пуш), ждёт проверки в Xeno | **ждёт** — v1.1: ESP боксы/трейлы, клик VirtualUser в ударах, Auto Farm «Квесты»/«Мобы» |
 
 ## Что подтверждено в игре
 
@@ -52,12 +53,17 @@
   - Anti-AFK (`LP.Idled` + `VirtualUser`), Anti-Fall (пороги 90 студов / `vel.Y < -320`);
   - FPS Boost (`settings().Rendering.QualityLevel`, `Lighting.GlobalShadows`, `setfpscap`), клавиша меню (`Keybind` → `Window:SetToggleKey`), Rejoin (`TeleportService:Teleport`), Unload;
   - фарм-дополнения: Bring Mobs, Fast Attack, выбор оружия (`WeaponType`/`ToolTip`).
+- **Этап 8 (`v1.1`, `src/48_esp.lua`, `src/45_combat.lua`, `src/44_farm.lua`) в Xeno не проверялся**:
+  - ESP боксы/трейлы: `Drawing.new("Square")` (`Filled`/`Thickness`/`Position`/`Size`) и `Drawing.new("Line")` (`From`/`To`/`Thickness`), `Model:GetBoundingBox()` + `PointToWorldSpace` + `WorldToViewportPoint`; тумблеры «Боксы вокруг целей» и «Трейлы к целям»;
+  - бой/фарм: клик `VirtualUser:Button1Down/Button1Up` в центре вьюпорта после `tool:Activate()` (`CaptureController`, фолбэк `ClickButton1`) — реально ли проходят удары по мобам в `CombatAutoAttack` и в `KillMob`; не мешает ли открытому UI WindUI;
+  - Auto Farm «Мобы»: dropdown «Режим фарма» (Квесты/Мобы), dropdown «Моб» (Авто + список из `_WorldOrigin.EnemySpawns`), `PickMobAuto` (живой не-босс `Level <= level + 5` → иначе спавн), `ScanMobEnemies`, `MoveTo` к ближайшему спавну, `KillMob(nil, info)` со счётчиком `Killed`, пересборка dropdown при смене языка, статус/дамп (`mode:`, `mob list:`, `auto mob pick:`).
 - Остальные игровые внутренности из [`recon/game_map.md`](recon/game_map.md) → «Что ещё нужно подтвердить»: `player.Data.Stats` (дамп фарма уже выгружает), полный список `Remotes` (114) и `Map` (13), альтернатива `Modules.Net`.
 
 ## Следующий шаг
 
-0. **Пользователь (отладка v1.0 в Xeno):** на загрузке Blox Fruits (альт-аккаунт) выполнить `Start.lua` — подтянется `v1.0` (stage 7). Пройти по вкладкам и прислать строки `[SKX]` из консоли Xeno + дампы/скриншоты проблем:
-   - **Главная:** «Сборка v1.0 — этап 7», описание фич v1 в Build; переключение RU/EN.
+0. **Пользователь (отладка v1.1 в Xeno):** на загрузке Blox Fruits (альт-аккаунт) выполнить `Start.lua` — подтянется `v1.1` (stage 8). Сначала проверить новое, затем пройти чек-лист v1.0; прислать строки `[SKX]` из консоли Xeno + дампы/скриншоты проблем:
+   - **Новое v1.1:** ESP — тумблеры «Боксы вокруг целей» и «Трейлы к целям» (прямоугольники вокруг мобов/игроков/фруктов и линии от низа экрана); Бой/Фарм — проходят ли удары по мобам (клик VirtualUser: в логе/дампе `LastClickError`, счётчик убийств растёт); Фарм — dropdown «Режим фарма» → «Мобы», dropdown «Моб» («Авто (по уровню)» и конкретный моб), персонаж идёт к спавну и бьёт моба, в статусе «Мобы: <цель> | Цель: Убито: N»; кнопка «Дамп фарма» → `SKX_diag_farm.txt` (строки `mode:`, `mob list:`, `auto mob pick:`).
+   - **Главная:** «Сборка v1.1 — этап 8», описание фич v1.1 в Build; переключение RU/EN.
    - **Фарм:** Auto Farm (ревизия 2 — локальный квест `MarineQuest`/Trainees), секции «Авто-статы», «Авто-абилки (Haki)», «Авто-команда», «Авто-коды»; новые **Fast Attack**, **Bring Mobs** и dropdown **«Какое оружие использовать»** (секция Combat); кнопка «Дамп фарма» → `C:\Users\bolte\AppData\Local\Xeno\workspace\SKX_diag_farm.txt`.
    - **Фрукты:** «Обновить склад и сток», Fruit Sniper (цели, макс. цена, Keep Beli), авто-еда/авто-склад, кнопка «Дамп фруктов» → `SKX_diag_fruits.txt`.
    - **ESP:** тумблеры мобов/игроков/фруктов + слайдер дистанции (100–5000) — видны ли метки «Имя (дистанция)», что в параграфе статуса (Drawing OK / нет Drawing).
@@ -73,7 +79,8 @@
 - [`../README.md`](../README.md) — описание для пользователей.
 - [`recon/game_map.md`](recon/game_map.md) — внутренности Blox Fruits и статусы проверки.
 - [`recon/references.md`](recon/references.md) — источники, референсы, окружение.
-- [`stages/07_release_v1.md`](stages/07_release_v1.md) — последний завершённый этап (релиз v1.0; ждёт проверки в Xeno).
+- [`stages/08_fixes_esp_combat_farm.md`](stages/08_fixes_esp_combat_farm.md) — последний завершённый этап (v1.1: ESP боксы/трейлы, клик VirtualUser, режимы фарма; ждёт проверки в Xeno).
+- [`stages/07_release_v1.md`](stages/07_release_v1.md) — релиз v1.0 (ждёт проверки в Xeno).
 - [`stages/06_esp_teleports_utility.md`](stages/06_esp_teleports_utility.md) — ESP, телепорты, движение, настройки (ждёт проверки в Xeno).
 - [`stages/05_fruits.md`](stages/05_fruits.md) — Фрукты (ждёт проверки в Xeno).
 - [`stages/04_auto_farm.md`](stages/04_auto_farm.md) — Auto Farm (ревизия 2, ждёт проверки).

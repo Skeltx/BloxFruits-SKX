@@ -143,7 +143,7 @@ raw / zip.
 - **Референс**: `Windows10DataCenter/universal-kaitun-lite` (`src/50_farm.lua`, `src/30_tasks.lua`, `src/20_safety_move.lua`, `src/10_core.lua`, `data/codes.json`) — только идеи, код `src/44_farm.lua` написан самостоятельно.
 - **Что взято как идея**:
   - `StartQuest` вызывается рядом с квестодателем (`tweenTo(npc + (0, 3, 0))`), затем `CommF_:InvokeServer("StartQuest", quest, stage)`; после выполнения квест перезапускается (HUD исчезает → снова `StartQuest`), `AbandonQuest` — только если активен другой квест.
-  - Удержание над мобом: `root.CFrame = mr.CFrame * CFrame.new(0, HoverHeight, 0) * CFrame.Angles(math.rad(-90), 0, 0)`; атака `tool:Activate()` каждые ~0.12 с (в SKX — `SKX.Combat.AttackTool`, интервал ~0.15 с, без `VirtualUser`).
+  - Удержание над мобом: `root.CFrame = mr.CFrame * CFrame.new(0, HoverHeight, 0) * CFrame.Angles(math.rad(-90), 0, 0)`; атака `tool:Activate()` + клик `VirtualUser:Button1Down/Up(Vector2.new(1280,672))` каждые ~0.12 с (в SKX — `SKX.Combat.AttackTool`, интервал ~0.15 с; с этапа 8 после `tool:Activate()` добавлен клик `VirtualUser` в центре вьюпорта — `CombatClick`, см. `src/45_combat.lua`).
   - Float/подлёт через `BodyVelocity` + `TweenService`; у референса `bv.P = 1e6` не переносим (в SKX `P` по умолчанию).
   - `AddPoint` (стат, кол-во); комментарий референса к статам: `Melee Defense Sword Gun "Demon Fruit"` (в SKX в списке оба варианта `Blox Fruit` и `Demon Fruit` до подтверждения `Data.Stats`).
   - `BuyHaki` (`Geppo`/`Buso`/`Soru`), `SetTeam` (фолбэк выбора команды), `Redeem` для кодов 2x EXP с уровня 20 (стат-ресетные коды не трогаем).

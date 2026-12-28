@@ -12,6 +12,8 @@ local EspState = {
     Mobs = false,
     Players = false,
     Fruits = false,
+    Boxes = false,
+    Tracers = false,
     MaxDist = 2500,
     Count = 0,
 }
@@ -106,22 +108,131 @@ local function EspNewText(color)
     return obj
 end
 
-local function EspRemoveDrawing(rec)
-    if not rec or not rec.Drawing then
+local function EspNewSquare(color)
+    local D = EspGetDrawing()
+    if not D then
+        return nil
+    end
+    local ok, obj = pcall(function()
+        return D.new("Square")
+    end)
+    if not ok or not obj then
+        return nil
+    end
+    pcall(function()
+        obj.Color = color
+    end)
+    pcall(function()
+        obj.Thickness = 2
+    end)
+    pcall(function()
+        obj.Filled = false
+    end)
+    pcall(function()
+        obj.Transparency = 1
+    end)
+    pcall(function()
+        obj.Visible = false
+    end)
+    return obj
+end
+
+local function EspNewLine(color)
+    local D = EspGetDrawing()
+    if not D then
+        return nil
+    end
+    local ok, obj = pcall(function()
+        return D.new("Line")
+    end)
+    if not ok or not obj then
+        return nil
+    end
+    pcall(function()
+        obj.Color = color
+    end)
+    pcall(function()
+        obj.Thickness = 1
+    end)
+    pcall(function()
+        obj.Transparency = 1
+    end)
+    pcall(function()
+        obj.Visible = false
+    end)
+    return obj
+end
+
+local function EspRemoveObj(rec, key)
+    local obj = rec and rec[key]
+    if not obj then
         return
     end
     pcall(function()
-        rec.Drawing.Visible = false
+        obj.Visible = false
     end)
     local ok = pcall(function()
-        rec.Drawing:Remove()
+        obj:Remove()
     end)
     if not ok then
         pcall(function()
-            rec.Drawing:Destroy()
+            obj:Destroy()
         end)
     end
-    rec.Drawing = nil
+    rec[key] = nil
+end
+
+local function EspRemoveDrawing(rec)
+    if not rec then
+        return
+    end
+    EspRemoveObj(rec, "Drawing")
+    EspRemoveObj(rec, "Box")
+    EspRemoveObj(rec, "Tracer")
+end
+
+-- Screen-space box around the target's 3D bounding box. Falls back to a box
+-- centered on the projected point if GetBoundingBox is unavailable.
+local function EspProjectBox(camera, inst, kind, sp)
+    local ok, cf, size = pcall(function()
+        if kind == "fruit" then
+            local handle = inst:FindFirstChild("Handle") or inst.PrimaryPart
+            if handle and handle.Size then
+                return handle.CFrame, handle.Size
+            end
+        end
+        return inst:GetBoundingBox()
+    end)
+    if not ok or not cf or not size or not cf.PointToWorldSpace then
+        local fallbackPos = Vector2.new(sp.X - 30, sp.Y - 45)
+        return fallbackPos, Vector2.new(60, 80)
+    end
+    local hx, hy, hz = (size.X or 0) * 0.5, (size.Y or 0) * 0.5, (size.Z or 0) * 0.5
+    local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
+    local any = false
+    for _, sx in ipairs({ -1, 1 }) do
+        for _, sy in ipairs({ -1, 1 }) do
+            for _, sz in ipairs({ -1, 1 }) do
+                local world = cf:PointToWorldSpace(Vector3.new(sx * hx, sy * hy, sz * hz))
+                local pok, v = pcall(function()
+                    return camera:WorldToViewportPoint(world)
+                end)
+                if pok and v and v.Z > 0 then
+                    any = true
+                    if v.X < minX then minX = v.X end
+                    if v.Y < minY then minY = v.Y end
+                    if v.X > maxX then maxX = v.X end
+                    if v.Y > maxY then maxY = v.Y end
+                end
+            end
+        end
+    end
+    if not any then
+        return nil, nil
+    end
+    local w = math.max(maxX - minX, 10)
+    local h = math.max(maxY - minY, 16)
+    return Vector2.new(minX, minY), Vector2.new(w, h)
 end
 
 function Esp.DestroyAll()
@@ -266,12 +377,13 @@ local function EspStep()
             if not rec then
                 local drawing = EspNewText(tgt.Color)
                 if drawing then
-                    rec = { Drawing = drawing, Kind = tgt.Kind, Label = tgt.Label }
+                    rec = { Drawing = drawing, Kind = tgt.Kind, Label = tgt.Label, Color = tgt.Color }
                     EspTracked[tgt.Inst] = rec
                 end
             end
             if rec then
                 rec.Label = tgt.Label
+                rec.Color = tgt.Color
             end
         end
         for inst, rec in pairs(EspTracked) do
@@ -287,43 +399,101 @@ local function EspStep()
     end
     local camPos = camera.CFrame.Position
     local maxDist = tonumber(EspState.MaxDist) or 2500
+    local viewport = nil
+    local vpok, vp = pcall(function()
+        return camera.ViewportSize
+    end)
+    if vpok and vp then
+        viewport = vp
+    end
+    local origin = Vector2.new((viewport and viewport.X or 1280) * 0.5, (viewport and viewport.Y or 720))
     local count = 0
     for inst, rec in pairs(EspTracked) do
-        if rec.Drawing then
-            local pos = EspRootOf(inst, rec.Kind)
-            if pos then
-                local okd, dist = pcall(function()
-                    return (pos - camPos).Magnitude
+        -- Create/remove the box and tracer drawings according to the current toggles.
+        if EspState.Boxes then
+            if not rec.Box then
+                rec.Box = EspNewSquare(rec.Color or ESP_COLORS[rec.Kind])
+            end
+        elseif rec.Box then
+            EspRemoveObj(rec, "Box")
+        end
+        if EspState.Tracers then
+            if not rec.Tracer then
+                rec.Tracer = EspNewLine(rec.Color or ESP_COLORS[rec.Kind])
+            end
+        elseif rec.Tracer then
+            EspRemoveObj(rec, "Tracer")
+        end
+        local pos = EspRootOf(inst, rec.Kind)
+        local visible = false
+        local sp = nil
+        if pos then
+            local okd, dist = pcall(function()
+                return (pos - camPos).Magnitude
+            end)
+            dist = okd and dist or math.huge
+            if dist <= maxDist then
+                local pok, res = pcall(function()
+                    return camera:WorldToViewportPoint(pos)
                 end)
-                dist = okd and dist or math.huge
-                if dist <= maxDist then
-                    local pok, sp = pcall(function()
-                        return camera:WorldToViewportPoint(pos)
+                if pok and res and res.Z > 0 then
+                    sp = res
+                    visible = true
+                end
+            end
+        end
+        if visible and sp then
+            local labelPos = Vector2.new(sp.X, sp.Y)
+            if rec.Box then
+                local bp, bs = EspProjectBox(camera, inst, rec.Kind, sp)
+                if bp and bs then
+                    local bok = pcall(function()
+                        rec.Box.Position = bp
+                        rec.Box.Size = bs
+                        rec.Box.Visible = true
                     end)
-                    if pok and sp and sp.Z > 0 then
-                        local dok = pcall(function()
-                            rec.Drawing.Position = Vector2.new(sp.X, sp.Y)
-                            rec.Drawing.Text = rec.Label
-                            rec.Drawing.Visible = true
-                        end)
-                        if dok then
-                            count = count + 1
-                        end
+                    if bok then
+                        labelPos = Vector2.new(bp.X + bs.X * 0.5, bp.Y - 8)
                     else
                         pcall(function()
-                            rec.Drawing.Visible = false
+                            rec.Box.Visible = false
                         end)
                     end
                 else
                     pcall(function()
-                        rec.Drawing.Visible = false
+                        rec.Box.Visible = false
                     end)
                 end
-            else
+            end
+            if rec.Tracer then
                 pcall(function()
-                    rec.Drawing.Visible = false
+                    rec.Tracer.From = origin
+                    rec.Tracer.To = Vector2.new(sp.X, sp.Y)
+                    rec.Tracer.Visible = true
                 end)
             end
+            if rec.Drawing then
+                local dok = pcall(function()
+                    rec.Drawing.Position = labelPos
+                    rec.Drawing.Text = rec.Label
+                    rec.Drawing.Visible = true
+                end)
+                if dok then
+                    count = count + 1
+                end
+            end
+        else
+            pcall(function()
+                if rec.Drawing then
+                    rec.Drawing.Visible = false
+                end
+                if rec.Box then
+                    rec.Box.Visible = false
+                end
+                if rec.Tracer then
+                    rec.Tracer.Visible = false
+                end
+            end)
         end
     end
     EspState.Count = count
@@ -351,6 +521,12 @@ function Esp.StatusText()
     if EspState.Fruits then
         on[#on + 1] = L("esp_fruits_toggle")
     end
+    if EspState.Boxes then
+        on[#on + 1] = L("esp_boxes_toggle")
+    end
+    if EspState.Tracers then
+        on[#on + 1] = L("esp_tracers_toggle")
+    end
     local drawingText = Esp.DrawingAvailable() and "OK" or L("esp_no_drawing")
     return L("esp_status_tpl", #on > 0 and table.concat(on, ", ") or L("esp_off"), tonumber(EspState.MaxDist) or 0, EspState.Count or 0, drawingText)
 end
@@ -374,6 +550,8 @@ SKXOnUnload(function()
     EspState.Mobs = false
     EspState.Players = false
     EspState.Fruits = false
+    EspState.Boxes = false
+    EspState.Tracers = false
     Esp.DestroyAll()
     if EspRenderConn then
         pcall(function()
@@ -386,7 +564,9 @@ end)
 if env.SKX then
     env.SKX.ESP = {
         State = EspState,
+        UI = EspUI,
         Collect = Esp.Collect,
+        Step = EspStep,
         DestroyAll = Esp.DestroyAll,
         DrawingAvailable = Esp.DrawingAvailable,
         StatusText = Esp.StatusText,
@@ -449,6 +629,32 @@ if EspTab then
             log("esp: fruits " .. (EspState.Fruits and "ON" or "OFF"))
         end,
     })
+    ui.BoxesToggle = ui.Section:Toggle({
+        Title = L("esp_boxes_toggle"),
+        Desc = L("esp_boxes_desc"),
+        Value = false,
+        Icon = "square",
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            EspState.Boxes = v == true
+            log("esp: boxes " .. (EspState.Boxes and "ON" or "OFF"))
+        end,
+    })
+    ui.TracersToggle = ui.Section:Toggle({
+        Title = L("esp_tracers_toggle"),
+        Desc = L("esp_tracers_desc"),
+        Value = false,
+        Icon = "move-up-right",
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            EspState.Tracers = v == true
+            log("esp: tracers " .. (EspState.Tracers and "ON" or "OFF"))
+        end,
+    })
     ui.DistSlider = ui.Section:Slider({
         Title = L("esp_dist_slider"),
         Desc = L("esp_dist_desc"),
@@ -483,6 +689,8 @@ if EspTab then
         setEl(ui.MobsToggle, "esp_mobs_toggle", "esp_mobs_desc")
         setEl(ui.PlayersToggle, "esp_players_toggle", "esp_players_desc")
         setEl(ui.FruitsToggle, "esp_fruits_toggle", "esp_fruits_desc")
+        setEl(ui.BoxesToggle, "esp_boxes_toggle", "esp_boxes_desc")
+        setEl(ui.TracersToggle, "esp_tracers_toggle", "esp_tracers_desc")
         setEl(ui.DistSlider, "esp_dist_slider", "esp_dist_desc")
         Esp.RefreshPanels()
     end)

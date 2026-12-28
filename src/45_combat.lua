@@ -14,6 +14,7 @@ local CombatState = {
     FastAttack = false,
     BringMobs = false,
     WeaponMode = "Auto",
+    LastClickError = nil,
 }
 
 local function CombatGetCharacter()
@@ -154,6 +155,64 @@ local function CombatFace(root, targetPos)
     end)
 end
 
+local function CombatGetVirtualUser()
+    local okGlobal, vu = pcall(function()
+        return VirtualUser
+    end)
+    if okGlobal and vu then
+        return vu
+    end
+    local okSvc, svc = pcall(function()
+        return game:GetService("VirtualUser")
+    end)
+    if okSvc and svc then
+        return svc
+    end
+    return nil
+end
+
+-- Tool:Activate() alone does not attack in Blox Fruits: the client listens for mouse
+-- button input, so emulate a left click at the center of the screen via VirtualUser
+-- (reference kaitun killMob: tool:Activate() + VirtualUser:Button1Down/Button1Up).
+-- [UNVERIFIED] in Xeno (stage 8): expecting melee/fruit hits to register with the click.
+local function CombatClick()
+    local vu = CombatGetVirtualUser()
+    if not vu then
+        return false, "no VirtualUser"
+    end
+    local pos = Vector2.new(640, 360)
+    local camera = workspace.CurrentCamera
+    if camera then
+        local okVp, vp = pcall(function()
+            return camera.ViewportSize
+        end)
+        if okVp and vp then
+            pos = Vector2.new(vp.X * 0.5, vp.Y * 0.5)
+        end
+    end
+    pcall(function()
+        if type(vu.CaptureController) == "function" then
+            vu:CaptureController()
+        end
+    end)
+    local okDown = pcall(function()
+        vu:Button1Down(pos)
+    end)
+    local okUp = pcall(function()
+        vu:Button1Up(pos)
+    end)
+    if okDown and okUp then
+        return true
+    end
+    local okClick = pcall(function()
+        vu:ClickButton1(pos)
+    end)
+    if okClick then
+        return true
+    end
+    return false, tostring(okDown and "Button1Up failed" or "Button1Down failed")
+end
+
 local function CombatAttackTool(tool, hum)
     if not tool then
         return false, "no_tool"
@@ -169,12 +228,23 @@ local function CombatAttackTool(tool, hum)
         if not okEquip then
             return false, "equip failed: " .. tostring(equipErr)
         end
+        -- Let the client register the newly equipped tool before activating it.
+        pcall(function()
+            task.wait(0.05)
+        end)
     end
     local okActivate, activateErr = pcall(function()
         tool:Activate()
     end)
     if not okActivate then
         return false, tostring(activateErr)
+    end
+    local clickOk, clickErr = CombatClick()
+    if clickOk then
+        CombatState.LastClickError = nil
+    else
+        -- Activation itself succeeded; keep the attack result but remember the click error.
+        CombatState.LastClickError = tostring(clickErr)
     end
     return true, tool.Name
 end
@@ -284,6 +354,7 @@ if env.SKX then
         PickTool = CombatPickTool,
         ToolKind = CombatToolKind,
         AttackTool = CombatAttackTool,
+        Click = CombatClick,
         AttackNearest = CombatAttackNearest,
         BringMobs = CombatBringMobs,
         BringMobsTo = CombatBringMobs,
