@@ -644,13 +644,8 @@ if env.SKX and env.SKX.Move then
 
     env.SKX.Move.RefreshFlyGui = FlyGuiRefresh
 
-    local ok, built = pcall(FlyGuiBuild)
-    if ok and built then
-        env.SKX.Move.OpenFlyGui()
-    else
-        log("flygui init failed: " .. tostring(built))
-    end
-
+    -- Lazy: the panel is built and shown only when the user opens it
+    -- (Movement tab -> "Open Fly GUI"), not on script startup.
     SKXBindText(function()
         FlyGuiRefresh()
     end)
