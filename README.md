@@ -2,7 +2,7 @@
 
 Скрипт-хаб для **Blox Fruits** (Roblox) на **WindUI 1.6.53**, запуск через **Xeno**.
 
-> **Статус: v0.2 (stage 1 — core + diagnostics).** Окно WindUI, вкладки «Главная» и «Диагностика» (self-check + дампы `SKX_diag_*.txt`), переключатель RU/EN.
+> **Статус: v0.3 (stage 2 — UI shell, config, themes).** Вкладки-каркасы (Фарм, Фрукты, ESP, Телепорты, Движение), «Настройки» (язык RU/EN, 6 тем, сохранение/загрузка/сброс `SKX_config.json`) и «Диагностика» (self-check + дампы `SKX_diag_*.txt`).
 > Фичи подключаются этапами — актуальный статус и чек-лист в [`docs/STATE.md`](docs/STATE.md).
 
 ## Запуск (Xeno)

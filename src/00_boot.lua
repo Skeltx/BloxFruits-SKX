@@ -1,11 +1,11 @@
 --[[
     SKX Hub — Blox Fruits
-    v0.2 (dev) — stage 1: core + diagnostics
+    v0.3 (dev) — stage 2: UI shell, i18n, config, themes
     Fragment 00_boot: services, lifecycle, logger, utils, scheduler, dump helpers.
 ]]
 
-local SKX_VERSION = "v0.2"
-local SKX_STAGE = 1
+local SKX_VERSION = "v0.3"
+local SKX_STAGE = 2
 local SKX_DUMP_PREFIX = "SKX_diag_"
 local SKX_PLACES = {
     [2753915549] = 1,
@@ -221,11 +221,8 @@ end
 ------------------------------------------------------------------------
 -- Dump file helpers (Xeno writefile -> workspace root)
 ------------------------------------------------------------------------
-local function SKXWriteDump(filename, content)
-    filename = tostring(filename or (SKX_DUMP_PREFIX .. "dump.txt"))
-    if not filename:match("^SKX_diag_") then
-        filename = SKX_DUMP_PREFIX .. filename
-    end
+local function SKXWriteFile(filename, content)
+    filename = tostring(filename or "SKX_file.txt")
     content = type(content) == "string" and content or tostring(content)
     local writefileFn = SKXGlobal("writefile")
     if type(writefileFn) ~= "function" then
@@ -236,6 +233,14 @@ local function SKXWriteDump(filename, content)
         return false, tostring(err), filename
     end
     return true, filename, #content
+end
+
+local function SKXWriteDump(filename, content)
+    filename = tostring(filename or (SKX_DUMP_PREFIX .. "dump.txt"))
+    if not filename:match("^SKX_diag_") then
+        filename = SKX_DUMP_PREFIX .. filename
+    end
+    return SKXWriteFile(filename, content)
 end
 
 local function SKXReadDump(filename)
@@ -449,7 +454,9 @@ local SKXState = {
         end,
     },
     Serialize = SKXSerialize,
+    WriteFile = SKXWriteFile,
     WriteDump = SKXWriteDump,
+    ReadFile = SKXReadDump,
     ReadDump = SKXReadDump,
     FileExists = SKXFileExists,
     Safe = SKXSafe,

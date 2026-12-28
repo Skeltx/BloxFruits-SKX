@@ -4,12 +4,12 @@
 -- ==================== 00_boot.lua ====================
 --[[
     SKX Hub — Blox Fruits
-    v0.2 (dev) — stage 1: core + diagnostics
+    v0.3 (dev) — stage 2: UI shell, i18n, config, themes
     Fragment 00_boot: services, lifecycle, logger, utils, scheduler, dump helpers.
 ]]
 
-local SKX_VERSION = "v0.2"
-local SKX_STAGE = 1
+local SKX_VERSION = "v0.3"
+local SKX_STAGE = 2
 local SKX_DUMP_PREFIX = "SKX_diag_"
 local SKX_PLACES = {
     [2753915549] = 1,
@@ -225,11 +225,8 @@ end
 ------------------------------------------------------------------------
 -- Dump file helpers (Xeno writefile -> workspace root)
 ------------------------------------------------------------------------
-local function SKXWriteDump(filename, content)
-    filename = tostring(filename or (SKX_DUMP_PREFIX .. "dump.txt"))
-    if not filename:match("^SKX_diag_") then
-        filename = SKX_DUMP_PREFIX .. filename
-    end
+local function SKXWriteFile(filename, content)
+    filename = tostring(filename or "SKX_file.txt")
     content = type(content) == "string" and content or tostring(content)
     local writefileFn = SKXGlobal("writefile")
     if type(writefileFn) ~= "function" then
@@ -240,6 +237,14 @@ local function SKXWriteDump(filename, content)
         return false, tostring(err), filename
     end
     return true, filename, #content
+end
+
+local function SKXWriteDump(filename, content)
+    filename = tostring(filename or (SKX_DUMP_PREFIX .. "dump.txt"))
+    if not filename:match("^SKX_diag_") then
+        filename = SKX_DUMP_PREFIX .. filename
+    end
+    return SKXWriteFile(filename, content)
 end
 
 local function SKXReadDump(filename)
@@ -453,7 +458,9 @@ local SKXState = {
         end,
     },
     Serialize = SKXSerialize,
+    WriteFile = SKXWriteFile,
     WriteDump = SKXWriteDump,
+    ReadFile = SKXReadDump,
     ReadDump = SKXReadDump,
     FileExists = SKXFileExists,
     Safe = SKXSafe,
@@ -476,7 +483,53 @@ local SKX_STRINGS = {
     ru = {
         window_title = "SKX Hub",
         tab_home = "Главная",
+        tab_farm = "Фарм",
+        tab_fruits = "Фрукты",
+        tab_esp = "ESP",
+        tab_teleports = "Телепорты",
+        tab_movement = "Движение",
+        tab_settings = "Настройки",
         tab_diag = "Диагностика",
+        soon_title = "Раздел в разработке",
+        tab_farm_soon = "Auto Farm, авто-статы, авто-абилки и авто-квесты — этап 4.",
+        tab_fruits_soon = "Fruit Sniper, авто-покупка, авто-поедание и склад фруктов — этап 5.",
+        tab_esp_soon = "ESP мобов, фруктов, NPC и игроков — этап 6.",
+        tab_teleports_soon = "Телепорты по островам и точкам — этап 6.",
+        tab_movement_soon = "Fly, скорость, прыжок и no-clip — этап 3.",
+        settings_interface_title = "Интерфейс",
+        settings_lang_title = "Язык интерфейса",
+        settings_lang_desc = "Сейчас: %s. Нажми, чтобы переключить RU / EN.",
+        settings_theme_title = "Тема оформления",
+        settings_theme_desc = "Сейчас: %s. Нажми, чтобы сменить тему.",
+        settings_current_title = "Текущие настройки",
+        settings_current_desc = "Язык: %s | Тема: %s",
+        settings_config_title = "Конфигурация",
+        settings_config_file_title = "Файл конфига",
+        settings_config_file_desc = "SKX_config.json в workspace Xeno. Хранит язык и тему.",
+        settings_btn_save = "Сохранить конфиг",
+        settings_btn_save_desc = "Записать SKX_config.json в workspace.",
+        settings_btn_load = "Загрузить конфиг",
+        settings_btn_load_desc = "Прочитать SKX_config.json и применить язык и тему.",
+        settings_btn_reset = "Сбросить настройки",
+        settings_btn_reset_desc = "Вернуть язык RU и тему Dark, сохранить в SKX_config.json.",
+        settings_cfg_status_title = "Статус конфига",
+        settings_cfg_status_none = "Ещё не сохранялось и не загружалось.",
+        settings_cfg_saved = "Сохранено: %s",
+        settings_cfg_loaded = "Загружено: %s",
+        settings_cfg_reset = "Сброшено: %s",
+        settings_cfg_reset_saved = "Сброшено и сохранено: %s",
+        settings_cfg_reset_unsaved = "Сброшено, но сохранить не удалось: %s",
+        settings_cfg_error = "Ошибка: %s",
+        settings_notify_saved_title = "Конфиг сохранён",
+        settings_notify_loaded_title = "Конфиг загружен",
+        settings_notify_reset_title = "Настройки сброшены",
+        settings_notify_error_title = "Ошибка конфига",
+        theme_dark = "Тёмная",
+        theme_light = "Светлая",
+        theme_rose = "Роза",
+        theme_plant = "Растение",
+        theme_red = "Красная",
+        theme_indigo = "Индиго",
         home_section_title = "SKX Hub — Blox Fruits",
         home_build_title = "Сборка %s — этап %d",
         home_build_desc = "Каркас WindUI, ядро и диагностика. Фичи появятся на следующих этапах.",
@@ -520,7 +573,53 @@ local SKX_STRINGS = {
     en = {
         window_title = "SKX Hub",
         tab_home = "Home",
+        tab_farm = "Farm",
+        tab_fruits = "Fruits",
+        tab_esp = "ESP",
+        tab_teleports = "Teleports",
+        tab_movement = "Movement",
+        tab_settings = "Settings",
         tab_diag = "Diagnostics",
+        soon_title = "Work in progress",
+        tab_farm_soon = "Auto Farm, auto stats, auto abilities and auto quests — stage 4.",
+        tab_fruits_soon = "Fruit Sniper, auto buy, auto eat and fruit storage — stage 5.",
+        tab_esp_soon = "ESP for enemies, fruits, NPCs and players — stage 6.",
+        tab_teleports_soon = "Island and point teleports — stage 6.",
+        tab_movement_soon = "Fly, speed, jump and no-clip — stage 3.",
+        settings_interface_title = "Interface",
+        settings_lang_title = "Interface language",
+        settings_lang_desc = "Current: %s. Click to switch RU / EN.",
+        settings_theme_title = "Theme",
+        settings_theme_desc = "Current: %s. Click to cycle themes.",
+        settings_current_title = "Current settings",
+        settings_current_desc = "Language: %s | Theme: %s",
+        settings_config_title = "Configuration",
+        settings_config_file_title = "Config file",
+        settings_config_file_desc = "SKX_config.json in Xeno workspace. Stores language and theme.",
+        settings_btn_save = "Save config",
+        settings_btn_save_desc = "Write SKX_config.json to workspace.",
+        settings_btn_load = "Load config",
+        settings_btn_load_desc = "Read SKX_config.json and apply language and theme.",
+        settings_btn_reset = "Reset settings",
+        settings_btn_reset_desc = "Restore RU language and Dark theme, save to SKX_config.json.",
+        settings_cfg_status_title = "Config status",
+        settings_cfg_status_none = "Not saved or loaded yet.",
+        settings_cfg_saved = "Saved: %s",
+        settings_cfg_loaded = "Loaded: %s",
+        settings_cfg_reset = "Reset: %s",
+        settings_cfg_reset_saved = "Reset and saved: %s",
+        settings_cfg_reset_unsaved = "Reset, but save failed: %s",
+        settings_cfg_error = "Error: %s",
+        settings_notify_saved_title = "Config saved",
+        settings_notify_loaded_title = "Config loaded",
+        settings_notify_reset_title = "Settings reset",
+        settings_notify_error_title = "Config error",
+        theme_dark = "Dark",
+        theme_light = "Light",
+        theme_rose = "Rose",
+        theme_plant = "Plant",
+        theme_red = "Red",
+        theme_indigo = "Indigo",
         home_section_title = "SKX Hub — Blox Fruits",
         home_build_title = "Build %s — stage %d",
         home_build_desc = "WindUI shell, core and diagnostics. Features arrive in the next stages.",
@@ -618,6 +717,154 @@ if env.SKX then
     env.SKX.BindText = SKXBindText
 end
 
+-- ==================== 15_config.lua ====================
+--[[
+    Fragment 15_config: persistent config (language, theme) in Xeno workspace.
+    Loaded after i18n and before the UI is built.
+]]
+
+local SKX_CONFIG_FILE = "SKX_config.json"
+local SKX_DEFAULT_LANGUAGE = "ru"
+local SKX_DEFAULT_THEME = "Dark"
+local SKX_THEME_NAMES = { "Dark", "Light", "Rose", "Plant", "Red", "Indigo" }
+
+local SKXConfigState = {
+    Language = SKX_DEFAULT_LANGUAGE,
+    Theme = SKX_DEFAULT_THEME,
+}
+
+local function normalizeLanguage(lang)
+    if type(lang) == "string" then
+        local low = lang:lower()
+        if low == "ru" or low == "en" then
+            return low
+        end
+    end
+    return nil
+end
+
+local function normalizeTheme(theme)
+    if type(theme) == "string" then
+        local low = theme:lower()
+        for _, name in ipairs(SKX_THEME_NAMES) do
+            if name:lower() == low then
+                return name
+            end
+        end
+    end
+    return nil
+end
+
+local function SKXGetTheme()
+    return SKXConfigState.Theme
+end
+
+local function SKXSetTheme(theme)
+    local normalized = normalizeTheme(theme)
+    if not normalized then
+        return false
+    end
+    SKXConfigState.Theme = normalized
+    if env.SKX and env.SKX.Window then
+        pcall(function()
+            WindUI:SetTheme(normalized)
+        end)
+    end
+    return true
+end
+
+local function SKXApplyConfig(lang, theme)
+    local normLang = normalizeLanguage(lang) or SKX_DEFAULT_LANGUAGE
+    local normTheme = normalizeTheme(theme) or SKX_DEFAULT_THEME
+    SKXConfigState.Language = normLang
+    SKXConfigState.Theme = normTheme
+    SKXSetLanguage(normLang)
+    SKXSetTheme(normTheme)
+    return normLang, normTheme
+end
+
+local function SKXLoadConfig()
+    local exists, existsInfo = SKXFileExists(SKX_CONFIG_FILE)
+    if not exists then
+        if existsInfo == false then
+            return false, "config file not found"
+        end
+        return false, tostring(existsInfo)
+    end
+    local okRead, data = SKXReadDump(SKX_CONFIG_FILE)
+    if not okRead then
+        return false, "readfile failed: " .. tostring(data)
+    end
+    if type(data) ~= "string" or #data == 0 then
+        return false, "config file is empty"
+    end
+    local okDecode, decoded = pcall(function()
+        return HttpService:JSONDecode(data)
+    end)
+    if not okDecode or type(decoded) ~= "table" then
+        return false, "config is not valid JSON"
+    end
+    local lang = normalizeLanguage(decoded.Language) or normalizeLanguage(SKXGetLanguage()) or SKX_DEFAULT_LANGUAGE
+    local theme = normalizeTheme(decoded.Theme) or SKXGetTheme()
+    local appliedLang, appliedTheme = SKXApplyConfig(lang, theme)
+    return true, ("language=%s, theme=%s"):format(appliedLang, appliedTheme)
+end
+
+local function SKXSaveConfig()
+    local payload = {
+        Version = 1,
+        Language = SKXGetLanguage(),
+        Theme = SKXGetTheme(),
+    }
+    local okEncode, json = pcall(function()
+        return HttpService:JSONEncode(payload)
+    end)
+    if not okEncode or type(json) ~= "string" then
+        return false, "encode failed: " .. tostring(json)
+    end
+    local ok, res, size = SKXWriteFile(SKX_CONFIG_FILE, json)
+    if not ok then
+        return false, tostring(res)
+    end
+    return true, ("%s (%d B)"):format(SKX_CONFIG_FILE, size or #json)
+end
+
+local function SKXResetConfig()
+    local lang, theme = SKXApplyConfig(SKX_DEFAULT_LANGUAGE, SKX_DEFAULT_THEME)
+    return true, ("language=%s, theme=%s"):format(lang, theme)
+end
+
+-- Startup: silently apply saved config (Window is not created yet, so the
+-- theme value is picked up by CreateWindow).
+do
+    local okLoaded, loadMsg = SKXLoadConfig()
+    if okLoaded then
+        log("config loaded: " .. tostring(loadMsg))
+    elseif loadMsg ~= "config file not found" then
+        log("config: " .. tostring(loadMsg))
+    end
+end
+
+if env.SKX then
+    env.SKX.Config = {
+        File = SKX_CONFIG_FILE,
+        Themes = SKX_THEME_NAMES,
+        DefaultLanguage = SKX_DEFAULT_LANGUAGE,
+        DefaultTheme = SKX_DEFAULT_THEME,
+        Get = function()
+            return {
+                Language = SKXGetLanguage(),
+                Theme = SKXGetTheme(),
+            }
+        end,
+        GetTheme = SKXGetTheme,
+        SetTheme = SKXSetTheme,
+        Load = SKXLoadConfig,
+        Save = SKXSaveConfig,
+        Reset = SKXResetConfig,
+    }
+end
+
 -- ==================== 20_home.lua ====================
 --[[
     Fragment 20_home: WindUI window shell + Home tab.
@@ -646,7 +893,7 @@ Window = WindUI:CreateWindow({
     Author = "by Skeltx",
     Folder = "Skeltx",
     Icon = "skull",
-    Theme = "Dark",
+    Theme = SKXGetTheme(),
     Size = UDim2.fromOffset(680, 480),
     MinSize = Vector2.new(560, 360),
     MaxSize = Vector2.new(900, 620),
@@ -720,6 +967,318 @@ pcall(function()
 end)
 
 log(("loaded %s (stage %d), place %d"):format(SKX_VERSION, SKX_STAGE, game.PlaceId))
+
+-- ==================== 25_tabs.lua ====================
+--[[
+    Fragment 25_tabs: feature tab skeletons + Settings tab (language, theme, config).
+    Diagnostics tab is created later in 30_diag.lua.
+]]
+
+local function themeDisplayName(name)
+    return L("theme_" .. tostring(name or "Dark"):lower())
+end
+
+local function languageDisplayName(lang)
+    if lang == "en" then
+        return L("lang_name_en")
+    end
+    return L("lang_name_ru")
+end
+
+local renderSettings
+
+------------------------------------------------------------------------
+-- Placeholder tabs for upcoming stages
+------------------------------------------------------------------------
+local FeatureTabs = {
+    {
+        key = "farm",
+        icon = "sprout",
+        descKey = "tab_farm_soon",
+    },
+    {
+        key = "fruits",
+        icon = "apple",
+        descKey = "tab_fruits_soon",
+    },
+    {
+        key = "esp",
+        icon = "eye",
+        descKey = "tab_esp_soon",
+    },
+    {
+        key = "teleports",
+        icon = "map-pin",
+        descKey = "tab_teleports_soon",
+    },
+    {
+        key = "movement",
+        icon = "wind",
+        descKey = "tab_movement_soon",
+    },
+}
+
+for _, item in ipairs(FeatureTabs) do
+    local tab = Window:Tab({ Title = L("tab_" .. item.key), Icon = item.icon })
+    local section = tab:Section({
+        Title = L("soon_title"),
+        Icon = item.icon,
+        Box = true,
+        BoxBorder = true,
+        Opened = true,
+    })
+    local paragraph = section:Paragraph({
+        Title = L("soon_title"),
+        Desc = L(item.descKey),
+    })
+    item.tab = tab
+    item.section = section
+    item.paragraph = paragraph
+end
+
+------------------------------------------------------------------------
+-- Settings tab
+------------------------------------------------------------------------
+local SettingsTab = Window:Tab({ Title = L("tab_settings"), Icon = "settings" })
+
+local InterfaceSection = SettingsTab:Section({
+    Title = L("settings_interface_title"),
+    Icon = "palette",
+    Box = true,
+    BoxBorder = true,
+    Opened = true,
+})
+
+local CurrentPara = InterfaceSection:Paragraph({
+    Title = L("settings_current_title"),
+    Desc = L("settings_current_desc", languageDisplayName(SKXGetLanguage()), themeDisplayName(SKXGetTheme())),
+})
+
+local LangBtn = InterfaceSection:Button({
+    Title = L("settings_lang_title"),
+    Desc = L("settings_lang_desc", languageDisplayName(SKXGetLanguage())),
+    Icon = "languages",
+    Callback = function()
+        if SKXGetLanguage() == "ru" then
+            SKXSetLanguage("en")
+        else
+            SKXSetLanguage("ru")
+        end
+    end,
+})
+
+local ThemeBtn = InterfaceSection:Button({
+    Title = L("settings_theme_title"),
+    Desc = L("settings_theme_desc", themeDisplayName(SKXGetTheme())),
+    Icon = "palette",
+    Callback = function()
+        local themes = { "Dark", "Light", "Rose", "Plant", "Red", "Indigo" }
+        if env.SKX and env.SKX.Config and type(env.SKX.Config.Themes) == "table" then
+            themes = env.SKX.Config.Themes
+        end
+        local current = SKXGetTheme()
+        local nextTheme = themes[1]
+        for i = 1, #themes do
+            if themes[i] == current then
+                nextTheme = themes[(i % #themes) + 1]
+                break
+            end
+        end
+        if SKXSetTheme(nextTheme) then
+            log("theme changed: " .. tostring(nextTheme))
+            if renderSettings then
+                renderSettings()
+            end
+        end
+    end,
+})
+
+local ConfigSection = SettingsTab:Section({
+    Title = L("settings_config_title"),
+    Icon = "save",
+    Box = true,
+    BoxBorder = true,
+    Opened = true,
+})
+
+local ConfigFilePara = ConfigSection:Paragraph({
+    Title = L("settings_config_file_title"),
+    Desc = L("settings_config_file_desc"),
+})
+
+local configStatus = { key = "settings_cfg_status_none", args = {} }
+
+local function statusText()
+    if configStatus.key == "settings_cfg_status_none" then
+        return L(configStatus.key)
+    end
+    return L(configStatus.key, table.unpack(configStatus.args))
+end
+
+local ConfigStatusPara
+local function renderSettingsStatus()
+    if not ConfigStatusPara then
+        return
+    end
+    ConfigStatusPara:SetTitle(L("settings_cfg_status_title"))
+    ConfigStatusPara:SetDesc(statusText())
+end
+
+local function setConfigStatus(key, ...)
+    configStatus = { key = key, args = { ... } }
+    renderSettingsStatus()
+end
+
+local function notifyConfig(titleKey, content, icon)
+    pcall(function()
+        WindUI:Notify({
+            Title = L(titleKey),
+            Content = tostring(content),
+            Duration = 5,
+            Icon = icon or "save",
+        })
+    end)
+end
+
+local SaveBtn = ConfigSection:Button({
+    Title = L("settings_btn_save"),
+    Desc = L("settings_btn_save_desc"),
+    Icon = "save",
+    Callback = function()
+        if not alive() then
+            return
+        end
+        local ok, msg = SKXSaveConfig()
+        if ok then
+            log("config saved: " .. tostring(msg))
+            setConfigStatus("settings_cfg_saved", msg)
+            notifyConfig("settings_notify_saved_title", msg, "save")
+        else
+            log("config save error: " .. tostring(msg))
+            setConfigStatus("settings_cfg_error", msg)
+            notifyConfig("settings_notify_error_title", msg, "x")
+        end
+    end,
+})
+
+local LoadBtn = ConfigSection:Button({
+    Title = L("settings_btn_load"),
+    Desc = L("settings_btn_load_desc"),
+    Icon = "folder-open",
+    Callback = function()
+        if not alive() then
+            return
+        end
+        local ok, msg = SKXLoadConfig()
+        if ok then
+            log("config loaded: " .. tostring(msg))
+            setConfigStatus("settings_cfg_loaded", msg)
+            renderSettings()
+            notifyConfig("settings_notify_loaded_title", msg, "folder-open")
+        else
+            log("config load error: " .. tostring(msg))
+            setConfigStatus("settings_cfg_error", msg)
+            renderSettings()
+            notifyConfig("settings_notify_error_title", msg, "x")
+        end
+    end,
+})
+
+local ResetBtn = ConfigSection:Button({
+    Title = L("settings_btn_reset"),
+    Desc = L("settings_btn_reset_desc"),
+    Icon = "rotate-ccw",
+    Callback = function()
+        if not alive() then
+            return
+        end
+        local resetOk, resetMsg = SKXResetConfig()
+        local saved, saveMsg = SKXSaveConfig()
+        if saved then
+            log("config reset+saved: " .. tostring(saveMsg))
+            setConfigStatus("settings_cfg_reset_saved", saveMsg)
+            renderSettings()
+            notifyConfig("settings_notify_reset_title", saveMsg, "rotate-ccw")
+        else
+            log("config reset (save failed): " .. tostring(saveMsg))
+            setConfigStatus("settings_cfg_reset_unsaved", saveMsg)
+            renderSettings()
+            notifyConfig("settings_notify_error_title", saveMsg, "x")
+        end
+    end,
+})
+
+ConfigStatusPara = ConfigSection:Paragraph({
+    Title = L("settings_cfg_status_title"),
+    Desc = statusText(),
+})
+
+renderSettings = function()
+    local langName = languageDisplayName(SKXGetLanguage())
+    local themeName = themeDisplayName(SKXGetTheme())
+    CurrentPara:SetTitle(L("settings_current_title"))
+    CurrentPara:SetDesc(L("settings_current_desc", langName, themeName))
+    LangBtn:SetDesc(L("settings_lang_desc", langName))
+    ThemeBtn:SetDesc(L("settings_theme_desc", themeName))
+    renderSettingsStatus()
+end
+
+local function setSectionTitleSafe(section, text)
+    if section and type(section.SetTitle) == "function" then
+        pcall(section.SetTitle, section, text)
+    end
+end
+
+SKXBindText(function()
+    for _, item in ipairs(FeatureTabs) do
+        SKXSetTabTitle(item.tab, L("tab_" .. item.key))
+        setSectionTitleSafe(item.section, L("soon_title"))
+        item.paragraph:SetTitle(L("soon_title"))
+        item.paragraph:SetDesc(L(item.descKey))
+    end
+
+    SKXSetTabTitle(SettingsTab, L("tab_settings"))
+    setSectionTitleSafe(InterfaceSection, L("settings_interface_title"))
+    setSectionTitleSafe(ConfigSection, L("settings_config_title"))
+
+    LangBtn:SetTitle(L("settings_lang_title"))
+    ThemeBtn:SetTitle(L("settings_theme_title"))
+
+    ConfigFilePara:SetTitle(L("settings_config_file_title"))
+    ConfigFilePara:SetDesc(L("settings_config_file_desc"))
+    SaveBtn:SetTitle(L("settings_btn_save"))
+    SaveBtn:SetDesc(L("settings_btn_save_desc"))
+    LoadBtn:SetTitle(L("settings_btn_load"))
+    LoadBtn:SetDesc(L("settings_btn_load_desc"))
+    ResetBtn:SetTitle(L("settings_btn_reset"))
+    ResetBtn:SetDesc(L("settings_btn_reset_desc"))
+    renderSettings()
+end)
+
+if env.SKX then
+    env.SKX.Tabs = {
+        Home = HomeTab,
+        Farm = FeatureTabs[1].tab,
+        Fruits = FeatureTabs[2].tab,
+        ESP = FeatureTabs[3].tab,
+        Teleports = FeatureTabs[4].tab,
+        Movement = FeatureTabs[5].tab,
+        Settings = SettingsTab,
+    }
+    env.SKX.Settings = {
+        Render = renderSettings,
+        SetStatus = setConfigStatus,
+        Elements = {
+            CurrentPara = CurrentPara,
+            LangBtn = LangBtn,
+            ThemeBtn = ThemeBtn,
+            SaveBtn = SaveBtn,
+            LoadBtn = LoadBtn,
+            ResetBtn = ResetBtn,
+            ConfigStatusPara = ConfigStatusPara,
+        },
+    }
+end
 
 -- ==================== 30_diag.lua ====================
 --[[
@@ -1768,6 +2327,10 @@ local function onDumpClicked()
 end
 
 DiagTab = Window:Tab({ Title = L("tab_diag"), Icon = "stethoscope" })
+
+if env.SKX and env.SKX.Tabs then
+    env.SKX.Tabs.Diagnostics = DiagTab
+end
 
 SelfSection = DiagTab:Section({
     Title = L("diag_selfcheck_title"),

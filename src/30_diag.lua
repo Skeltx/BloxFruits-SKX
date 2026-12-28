@@ -1045,6 +1045,10 @@ end
 
 DiagTab = Window:Tab({ Title = L("tab_diag"), Icon = "stethoscope" })
 
+if env.SKX and env.SKX.Tabs then
+    env.SKX.Tabs.Diagnostics = DiagTab
+end
+
 SelfSection = DiagTab:Section({
     Title = L("diag_selfcheck_title"),
     Icon = "shield-check",
