@@ -12,6 +12,7 @@
     fragment; SkxFarm only touches env.SKX.Combat at runtime (after load).
 ]]
 
+if true then (function()
 -- Data.Stats folders in the current game build are Melee / Defense / Sword / Gun / Demon Fruit
 -- ([VERIFIED: 2026-12-28, Xeno] via SKX_diag_farm.txt). Whether CommF_ AddPoint accepts
 -- "Demon Fruit" as the stat key is still [UNVERIFIED] until tested.
@@ -37,6 +38,13 @@ local FARM_EXCLUDED_QUESTS = {
     CitizenQuest = true, -- side quest (Town Raid)
 }
 local FARM_FLOAT_NAME = "SKX_FarmFloat"
+local FARM_NEARBY_RADIUS = 150
+-- Alternate stat keys to try if the server silently ignores the selected one.
+-- Melee/Defense/Sword/Gun are accepted by AddPoint as-is (same names as
+-- Data.Stats folders); "Demon Fruit" may need a legacy fruit alias on some builds.
+local FARM_STAT_ALIASES = {
+    ["Demon Fruit"] = { "Devil Fruit", "Blox Fruit", "Fruit" },
+}
 
 local SkxFarm = {
     State = {
@@ -50,6 +58,8 @@ local SkxFarm = {
         Kills = {},
         Killed = 0,
         MobsNear = 0,
+        NearbyMarks = true,
+        NearbyCount = 0,
         StatusKey = "farm_st_off",
         StatusArgs = {},
         PickError = nil,
@@ -64,6 +74,9 @@ local SkxFarm = {
         StatsAdded = 0,
         StatsRetryAt = 0,
         StatsBusy = false,
+        StatsBusyAt = 0,
+        StatsLastCall = nil,
+        StatsLastReply = nil,
         -- Auto Abilities
         AbilityWanted = { Geppo = false, Buso = false, Soru = false },
         AbilityBought = {},
@@ -81,6 +94,7 @@ local SkxFarm = {
         CodesSent = {},
         CodesCount = 0,
         CodesLastReply = nil,
+        CodesChoice = "ALL",
     },
     UI = {},
 }
@@ -108,17 +122,63 @@ function SkxFarm.GetCharacter()
     return char, hum, root
 end
 
-function SkxFarm.DataValue(name, default)
-    local ok, v = pcall(function()
+-- Finds Data.<name> with fallbacks so a changed Data path does not silently
+-- return 0 points (the old auto-stats symptom: Points() always 0 -> no call).
+function SkxFarm.ValueNode(name)
+    local ok, inst = pcall(function()
+        local paths = {}
         local data = LP and LP:FindFirstChild("Data")
-        local inst = data and data:FindFirstChild(name)
-        if inst and inst:IsA("ValueBase") then
-            return inst.Value
+        if data then
+            paths[#paths + 1] = data:FindFirstChild(name)
+        end
+        local stats = LP and LP:FindFirstChild("PlayerStats")
+        if stats then
+            paths[#paths + 1] = stats:FindFirstChild(name)
+        end
+        local ls = LP and LP:FindFirstChild("leaderstats")
+        if ls then
+            paths[#paths + 1] = ls:FindFirstChild(name)
+        end
+        if LP then
+            paths[#paths + 1] = LP:FindFirstChild(name)
+        end
+        for _, node in ipairs(paths) do
+            if node and node:IsA("ValueBase") then
+                return node
+            end
+        end
+        -- Last resort: scan Data children for a ValueBase with the same name
+        -- (e.g. if Data is nested one folder deeper).
+        if data then
+            for _, node in ipairs(data:GetDescendants()) do
+                if node.Name == name and node:IsA("ValueBase") then
+                    return node
+                end
+            end
         end
         return nil
     end)
-    if ok and v ~= nil then
-        return v
+    if ok then
+        return inst
+    end
+    return nil
+end
+
+function SkxFarm.DataValue(name, default)
+    local node = SkxFarm.ValueNode(name)
+    if node then
+        local ok, v = pcall(function()
+            return node.Value
+        end)
+        if ok and v ~= nil then
+            return v
+        end
+    end
+    local okAttr, attr = pcall(function()
+        return LP and LP:GetAttribute(name)
+    end)
+    if okAttr and attr ~= nil then
+        return attr
     end
     return default
 end
@@ -179,14 +239,18 @@ function SkxFarm.LogRemote(callText, resultText)
     end
 end
 
-function SkxFarm.Invoke(label, ...)
-    local args = { ... }
+function SkxFarm.Invoke(command, ...)
+    -- The first argument is the CommF_ command itself (e.g. "AddPoint") and MUST
+    -- be sent to the server: CommF_:InvokeServer("AddPoint", stat, n).
+    -- Previously it was only used as a log label, so every call sent ("Melee", 7)
+    -- instead of ("AddPoint", "Melee", 7) and the server silently ignored it.
+    local args = { command, ... }
     local rf = SkxFarm.CommF()
     local argParts = {}
     for i = 1, #args do
         argParts[i] = tostring(args[i])
     end
-    local callText = tostring(label) .. (#argParts > 0 and (" " .. table.concat(argParts, " ")) or "")
+    local callText = table.concat(argParts, " ")
     if not rf then
         SkxFarm.LogRemote(callText, "no CommF_ remote")
         log("farm: CommF_ missing for " .. tostring(label))
@@ -569,6 +633,204 @@ function SkxFarm.ParseSpawnName(name)
     return base, tonumber(lvl), boss
 end
 
+------------------------------------------------------------------------
+-- Nearby mob markers (Mobs farm mode): Drawing text "РЯДОМ"/"NEARBY" over
+-- living target mobs within FARM_NEARBY_RADIUS of the player.
+------------------------------------------------------------------------
+local FarmMarkers = {}
+
+local function FarmDrawingUsable(d)
+    if d == nil then
+        return nil
+    end
+    local ok, fn = pcall(function()
+        return d.new
+    end)
+    if ok and type(fn) == "function" then
+        return d
+    end
+    return nil
+end
+
+local function FarmGetDrawing()
+    local ok, d = pcall(function()
+        return Drawing
+    end)
+    if ok then
+        local usable = FarmDrawingUsable(d)
+        if usable then
+            return usable
+        end
+    end
+    local g = SKXGlobal("Drawing")
+    local usableG = FarmDrawingUsable(g)
+    if usableG then
+        return usableG
+    end
+    ok, d = pcall(function()
+        return env.Drawing
+    end)
+    if ok then
+        return FarmDrawingUsable(d)
+    end
+    return nil
+end
+
+local function FarmRemoveMarker(model, rec)
+    local obj = rec and rec.Drawing
+    if obj then
+        pcall(function()
+            obj.Visible = false
+        end)
+        local ok = pcall(function()
+            obj:Remove()
+        end)
+        if not ok then
+            pcall(function()
+                obj:Destroy()
+            end)
+        end
+    end
+    FarmMarkers[model] = nil
+end
+
+function SkxFarm.ClearNearbyMarkers()
+    for model, rec in pairs(FarmMarkers) do
+        FarmRemoveMarker(model, rec)
+    end
+    FarmMarkers = {}
+    SkxFarm.State.NearbyCount = 0
+end
+
+function SkxFarm.NearbyMobs(rootPos, mobName)
+    local out = {}
+    if not rootPos or not mobName or mobName == "" then
+        return out
+    end
+    local enemies = SkxFarm.GetEnemiesFolder()
+    if not enemies then
+        return out
+    end
+    local ok, children = pcall(function()
+        return enemies:GetChildren()
+    end)
+    if not ok or not children then
+        return out
+    end
+    for _, model in ipairs(children) do
+        if SkxFarm.NameMatches(model.Name, mobName) then
+            local info = SkxFarm.EnemyInfo(model)
+            if info then
+                local dok, d = pcall(function()
+                    return (info.Root.Position - rootPos).Magnitude
+                end)
+                if dok and type(d) == "number" and d <= FARM_NEARBY_RADIUS then
+                    info.Dist = d
+                    out[#out + 1] = info
+                end
+            end
+        end
+    end
+    return out
+end
+
+function SkxFarm.UpdateNearbyMarkers()
+    local st = SkxFarm.State
+    local mobName = st.MobName
+    if not (st.Auto and st.Mode == "Mobs" and st.NearbyMarks and mobName and mobName ~= "") then
+        if next(FarmMarkers) ~= nil or (st.NearbyCount or 0) ~= 0 then
+            SkxFarm.ClearNearbyMarkers()
+        end
+        return 0
+    end
+    local _, hum, root = SkxFarm.GetCharacter()
+    if not root or not hum or hum.Health <= 0 then
+        SkxFarm.ClearNearbyMarkers()
+        return 0
+    end
+    local targets = SkxFarm.NearbyMobs(root.Position, mobName)
+    local D = FarmGetDrawing()
+    local camera = nil
+    pcall(function()
+        camera = workspace.CurrentCamera
+    end)
+    local label = L("farm_nearby_mark")
+    local seen = {}
+    for _, info in ipairs(targets) do
+        local model = info.Model
+        seen[model] = true
+        local rec = FarmMarkers[model]
+        if not rec and D then
+            local okObj, draw = pcall(function()
+                return D.new("Text")
+            end)
+            if okObj and draw then
+                rec = { Drawing = draw }
+                FarmMarkers[model] = rec
+                pcall(function()
+                    draw.Text = label
+                end)
+                pcall(function()
+                    draw.Color = Color3.fromRGB(255, 230, 70)
+                end)
+                pcall(function()
+                    draw.Size = 15
+                end)
+                pcall(function()
+                    draw.Center = true
+                end)
+                pcall(function()
+                    draw.Outline = true
+                end)
+                pcall(function()
+                    draw.OutlineColor = Color3.fromRGB(0, 0, 0)
+                end)
+                pcall(function()
+                    draw.Visible = false
+                end)
+            end
+        end
+        if rec then
+            pcall(function()
+                rec.Drawing.Text = label
+            end)
+            local visible = false
+            local sx, sy = nil, nil
+            if camera then
+                local okp, v = pcall(function()
+                    return camera:WorldToViewportPoint(info.Root.Position + Vector3.new(0, 3, 0))
+                end)
+                if okp and v and (tonumber(v.Z) or 0) > 0 then
+                    sx, sy = v.X, v.Y
+                    visible = true
+                end
+            end
+            if visible then
+                local okSet = pcall(function()
+                    rec.Drawing.Position = Vector2.new(sx, sy)
+                    rec.Drawing.Visible = true
+                end)
+                if not okSet then
+                    pcall(function()
+                        rec.Drawing.Visible = false
+                    end)
+                end
+            else
+                pcall(function()
+                    rec.Drawing.Visible = false
+                end)
+            end
+        end
+    end
+    for model, rec in pairs(FarmMarkers) do
+        if not seen[model] then
+            FarmRemoveMarker(model, rec)
+        end
+    end
+    st.NearbyCount = #targets
+    return #targets
+end
+
 -- Unique mobs from workspace._WorldOrigin.EnemySpawns (cached briefly).
 function SkxFarm.MobList(force)
     local now = os.clock()
@@ -824,6 +1086,7 @@ function SkxFarm.SetMode(mode)
     SkxFarm.State.Killed = 0
     SkxFarm.State.MobName = nil
     SkxFarm.State.MobsNear = 0
+    SkxFarm.ClearNearbyMarkers()
     SkxFarm.State.MobChoice = SkxFarm.State.MobChoice or "Auto"
     SkxFarm.SetStatus(SkxFarm.State.Auto and "farm_st_idle" or "farm_st_off")
     log("farm: mode -> " .. value)
@@ -836,6 +1099,7 @@ function SkxFarm.SetMobChoice(name)
     end
     SkxFarm.State.MobChoice = value
     SkxFarm.State.MobName = nil
+    SkxFarm.ClearNearbyMarkers()
     log("farm: mob -> " .. value)
 end
 
@@ -934,6 +1198,10 @@ function SkxFarm.KillMob(entry, info)
     end
     local attacked = false
     local guard = 0
+    -- Anchor the hover height to the mob's ground Y. Without this, when a mob
+    -- gets launched into the air the farm teleports the character up after it
+    -- (the "teleports into the air" symptom, most visible at low HP).
+    local anchorY = nil
     while alive() and SkxFarm.State.Auto do
         if not mob or not mob.Parent then
             break
@@ -955,7 +1223,15 @@ function SkxFarm.KillMob(entry, info)
             break
         end
         local hover = math.clamp(tonumber(SkxFarm.State.Hover) or 5, 0, 20)
-        local hoverPos = mobPos + Vector3.new(0, hover, 0)
+        if anchorY == nil then
+            anchorY = mobPos.Y
+        elseif mobPos.Y < anchorY then
+            anchorY = mobPos.Y
+        elseif mobPos.Y <= anchorY + 10 then
+            -- Follow gentle slopes/stairs, but never a launch higher than 10 studs.
+            anchorY = mobPos.Y
+        end
+        local hoverPos = Vector3.new(mobPos.X, anchorY + hover, mobPos.Z)
         local dnow = 0
         pcall(function()
             dnow = (mobPos - root.Position).Magnitude
@@ -1269,6 +1545,7 @@ function SkxFarm.SetAuto(on)
         log("farm: auto ON")
     else
         SkxFarm.Unfloat()
+        SkxFarm.ClearNearbyMarkers()
         SkxFarm.SetStatus("farm_st_off")
         log("farm: auto OFF")
     end
@@ -1288,29 +1565,68 @@ end
 
 function SkxFarm.StatsTick()
     local st = SkxFarm.State
-    if not st.AutoStats or st.StatsBusy then
+    if not st.AutoStats then
         return
     end
-    if os.clock() < (st.StatsRetryAt or 0) then
+    local now = os.clock()
+    if st.StatsBusy then
+        -- Watchdog: never let a dead/yielded thread block auto stats forever.
+        if now - (st.StatsBusyAt or 0) < 6 then
+            return
+        end
+        st.StatsBusy = false
+    end
+    if now < (st.StatsRetryAt or 0) then
         return
     end
     if SkxFarm.Points() <= 0 then
         return
     end
     st.StatsBusy = true
+    st.StatsBusyAt = now
     SkxFarm.Spawn(function()
-        local before = SkxFarm.Points()
-        if before > 0 then
-            SkxFarm.Invoke("AddPoint", st.StatName, before)
-            local after = SkxFarm.Points()
-            local added = before - after
-            if added > 0 then
-                st.StatsAdded = st.StatsAdded + added
-            else
-                st.StatsRetryAt = os.clock() + 5
+        local okRun, errRun = pcall(function()
+            local before = SkxFarm.Points()
+            if before <= 0 then
+                return
             end
+            local stat = tostring(st.StatName or "Melee")
+            local statsToTry = { stat }
+            local aliases = FARM_STAT_ALIASES[stat]
+            if aliases then
+                for _, alias in ipairs(aliases) do
+                    statsToTry[#statsToTry + 1] = alias
+                end
+            end
+            local after = before
+            for _, tryStat in ipairs(statsToTry) do
+                local ok, res = SkxFarm.Invoke("AddPoint", tryStat, before)
+                local reply = ok and tostring(res) or ("error: " .. tostring(res))
+                st.StatsLastCall = ("AddPoint %s x%d"):format(tryStat, before)
+                st.StatsLastReply = reply
+                task.wait(0.35)
+                after = SkxFarm.Points()
+                if after < before then
+                    break
+                end
+            end
+            local added = math.max(0, before - after)
+            if added > 0 then
+                st.StatsAdded = (st.StatsAdded or 0) + added
+                st.StatsRetryAt = 0
+                log(("farm: auto stats %s +%d (points %d -> %d)"):format(stat, added, before, after))
+            else
+                st.StatsRetryAt = os.clock() + 2
+                log(("farm: auto stats no points spent (%s x%d): %s"):format(
+                    stat, before, tostring(st.StatsLastReply)))
+            end
+        end)
+        if not okRun then
+            log("stats task error: " .. tostring(errRun))
+            st.StatsRetryAt = os.clock() + 2
         end
         st.StatsBusy = false
+        st.StatsBusyAt = 0
     end)
 end
 
@@ -1411,13 +1727,39 @@ function SkxFarm.TeamTick()
     end)
 end
 
-function SkxFarm.CodesStep()
-    local st = SkxFarm.State
-    if not st.AutoCodes or st.CodesRunning then
-        return
+function SkxFarm.CodesCandidates()
+    local choice = tostring(SkxFarm.State.CodesChoice or "ALL")
+    if choice ~= "ALL" then
+        for _, code in ipairs(FARM_EXP_CODES) do
+            if code == choice then
+                return { code }, choice
+            end
+        end
     end
-    if SkxFarm.Level() < FARM_CODES_MIN_LEVEL then
-        return
+    return FARM_EXP_CODES, "ALL"
+end
+
+function SkxFarm.CodesValues()
+    local values = {
+        { Title = L("farm_codes_all"), Value = "ALL" },
+    }
+    for _, code in ipairs(FARM_EXP_CODES) do
+        values[#values + 1] = { Title = code, Value = code }
+    end
+    return values
+end
+
+-- opts.auto=true: stop when AutoCodes is turned off; opts.force=true: re-send
+-- even if the code was already attempted this session (manual button).
+function SkxFarm.RedeemCodes(candidates, opts)
+    local st = SkxFarm.State
+    opts = type(opts) == "table" and opts or {}
+    if st.CodesRunning then
+        st.CodesLastReply = L("farm_codes_busy")
+        return false, "busy"
+    end
+    if type(candidates) ~= "table" or #candidates == 0 then
+        return false, "empty"
     end
     st.CodesRunning = true
     SkxFarm.Spawn(function()
@@ -1429,19 +1771,26 @@ function SkxFarm.CodesStep()
                 log("farm: Redeem remote missing")
                 return
             end
-            for _, code in ipairs(FARM_EXP_CODES) do
-                if not alive() or not st.AutoCodes then
+            for _, code in ipairs(candidates) do
+                if not alive() then
                     break
                 end
-                if not st.CodesSent[code] then
+                if opts.auto and not st.AutoCodes then
+                    break
+                end
+                if opts.force or not st.CodesSent[code] then
                     local ok, res = pcall(function()
                         return redeem:InvokeServer(code)
                     end)
+                    local reply = ok and tostring(res) or ("error: " .. tostring(res))
+                    local firstTime = not st.CodesSent[code]
                     st.CodesSent[code] = true
-                    st.CodesCount = st.CodesCount + 1
-                    st.CodesLastReply = ok and tostring(res) or ("error: " .. tostring(res))
-                    SkxFarm.LogRemote("Redeem " .. code, st.CodesLastReply)
-                    log(("farm: redeem %s -> %s"):format(code, st.CodesLastReply))
+                    if firstTime then
+                        st.CodesCount = st.CodesCount + 1
+                    end
+                    st.CodesLastReply = reply
+                    SkxFarm.LogRemote("Redeem " .. code, reply)
+                    log(("farm: redeem %s -> %s"):format(code, reply))
                     task.wait(1.5)
                 end
             end
@@ -1452,6 +1801,53 @@ function SkxFarm.CodesStep()
         end
         st.CodesRunning = false
     end)
+    return true
+end
+
+function SkxFarm.CodesStep()
+    local st = SkxFarm.State
+    if not st.AutoCodes or st.CodesRunning then
+        return
+    end
+    if SkxFarm.Level() < FARM_CODES_MIN_LEVEL then
+        return
+    end
+    local candidates = SkxFarm.CodesCandidates()
+    local pending = false
+    for _, code in ipairs(candidates) do
+        if not st.CodesSent[code] then
+            pending = true
+            break
+        end
+    end
+    if not pending then
+        return
+    end
+    SkxFarm.RedeemCodes(candidates, { auto = true, force = false })
+end
+
+-- Manual "Redeem selected code" button: works even with AutoCodes off.
+function SkxFarm.RedeemSelected()
+    local st = SkxFarm.State
+    if st.CodesRunning then
+        st.CodesLastReply = L("farm_codes_busy")
+        return false, "busy"
+    end
+    local list, choice = SkxFarm.CodesCandidates()
+    if choice == "ALL" then
+        local pending = {}
+        for _, code in ipairs(list) do
+            if not st.CodesSent[code] then
+                pending[#pending + 1] = code
+            end
+        end
+        if #pending == 0 then
+            st.CodesLastReply = L("farm_codes_done")
+            return false, "done"
+        end
+        return SkxFarm.RedeemCodes(pending, { auto = false, force = false })
+    end
+    return SkxFarm.RedeemCodes({ choice }, { auto = false, force = true })
 end
 
 ------------------------------------------------------------------------
@@ -1511,6 +1907,13 @@ function SkxFarm.BuildDump()
     add("=== player ===")
     add("level: " .. tostring(SkxFarm.Level()))
     add("points: " .. tostring(SkxFarm.Points()))
+    local pointsNode = SkxFarm.ValueNode("Points")
+    add("points node: " .. tostring(pointsNode and pointsNode:GetFullName() or "MISSING"))
+    add("auto stats: " .. tostring(SkxFarm.State.AutoStats)
+        .. " | stat: " .. tostring(SkxFarm.State.StatName)
+        .. " | added: " .. tostring(SkxFarm.State.StatsAdded)
+        .. " | last: " .. tostring(SkxFarm.State.StatsLastCall or "-")
+        .. " -> " .. tostring(SkxFarm.State.StatsLastReply or "-"))
     add("beli: " .. tostring(SkxFarm.Beli()))
     add("neutral: " .. tostring(SkxFarm.Neutral()))
     add("team: " .. tostring(SkxFarm.TeamName()))
@@ -1568,6 +1971,12 @@ function SkxFarm.BuildDump()
         tostring(SkxFarm.State.MobChoice),
         tostring(SkxFarm.State.MobName),
         tostring(SkxFarm.State.Killed)
+    ))
+    add(("nearby marks: %s | nearby count: %s | radius: %d | auto codes choice: %s"):format(
+        tostring(SkxFarm.State.NearbyMarks),
+        tostring(SkxFarm.State.NearbyCount),
+        FARM_NEARBY_RADIUS,
+        tostring(SkxFarm.State.CodesChoice)
     ))
     local mobList = SkxFarm.MobList(true)
     add("mob list: " .. tostring(#mobList) .. " (EnemySpawns)")
@@ -1755,16 +2164,30 @@ end
 
 function SkxFarm.CodesStatusText()
     local st = SkxFarm.State
-    if st.AutoCodes and SkxFarm.Level() < FARM_CODES_MIN_LEVEL then
-        return L("farm_codes_wait_level", FARM_CODES_MIN_LEVEL)
+    local choice = tostring(st.CodesChoice or "ALL")
+    local choiceLabel = choice == "ALL" and L("farm_codes_all") or choice
+    local sentAll = 0
+    for _, c in ipairs(FARM_EXP_CODES) do
+        if st.CodesSent[c] then
+            sentAll = sentAll + 1
+        end
     end
     local total = #FARM_EXP_CODES
+    local sent = sentAll
+    if choice ~= "ALL" then
+        total = 1
+        sent = st.CodesSent[choice] and 1 or 0
+    end
     local last = st.CodesLastReply
     if last == nil then
         last = "-"
     end
-    local text = L("farm_codes_status_tpl", st.CodesCount, total, tostring(last))
-    if st.CodesCount >= total and not st.CodesRunning then
+    local text = L("farm_codes_status_tpl", sent, total, tostring(last))
+    text = text .. " | " .. L("farm_codes_status_choice_tpl", choiceLabel)
+    if st.AutoCodes and SkxFarm.Level() < FARM_CODES_MIN_LEVEL then
+        text = L("farm_codes_wait_level", FARM_CODES_MIN_LEVEL) .. " | " .. text
+    end
+    if sent >= total and not st.CodesRunning then
         text = text .. " | " .. L("farm_codes_done")
     end
     return text
@@ -1795,7 +2218,11 @@ function SkxFarm.RefreshPanels()
     SkxFarm.RefreshMobDropdown(false)
     local autoDesc = L("farm_status_tpl", SkxFarm.Level(), questText, goalText, st.MobsNear or 0, SkxFarm.StatusText())
     setPara(ui.AutoStatus, "farm_status_title", autoDesc)
-    setPara(ui.StatsStatus, "farm_stats_status_title", L("farm_stats_status_tpl", SkxFarm.Points(), tostring(st.StatName), st.StatsAdded or 0))
+    local statsLast = L("farm_stats_last_none")
+    if st.StatsLastCall then
+        statsLast = tostring(st.StatsLastCall) .. " -> " .. tostring(st.StatsLastReply or "-")
+    end
+    setPara(ui.StatsStatus, "farm_stats_status_title", L("farm_stats_status_tpl", SkxFarm.Points(), tostring(st.StatName), st.StatsAdded or 0, statsLast))
     setPara(ui.AbilStatus, "farm_abil_status_title", L("farm_abil_status_tpl", SkxFarm.Beli(), SkxFarm.AbilityLabel("Geppo"), SkxFarm.AbilityLabel("Buso"), SkxFarm.AbilityLabel("Soru")))
     local neutral = SkxFarm.Neutral()
     local neutralText = neutral == nil and "?" or (neutral and L("farm_yes") or L("farm_no"))
@@ -1922,6 +2349,23 @@ if FarmAutoTab then
             SkxFarm.State.Hover = tonumber(v) or SkxFarm.State.Hover
         end,
     })
+    UI.NearbyToggle = UI.AutoSection:Toggle({
+        Title = L("farm_nearby_toggle"),
+        Desc = L("farm_nearby_toggle_desc"),
+        Value = true,
+        Icon = "map-pin",
+        Callback = function(v)
+            if not alive() then
+                return
+            end
+            SkxFarm.State.NearbyMarks = v == true
+            if not SkxFarm.State.NearbyMarks then
+                SkxFarm.ClearNearbyMarkers()
+            end
+            log("farm: nearby marks " .. (SkxFarm.State.NearbyMarks and "ON" or "OFF"))
+            SkxFarm.RefreshPanels()
+        end,
+    })
     UI.AutoStatus = UI.AutoSection:Paragraph({
         Title = L("farm_status_title"),
         Desc = L("farm_st_off"),
@@ -1969,7 +2413,11 @@ if FarmAutoTab then
                 return
             end
             SkxFarm.State.AutoStats = v == true
+            SkxFarm.State.StatsRetryAt = 0
             log("farm: auto stats " .. (SkxFarm.State.AutoStats and "ON" or "OFF"))
+            if SkxFarm.State.AutoStats then
+                SkxFarm.StatsTick()
+            end
             SkxFarm.RefreshPanels()
         end,
     })
@@ -1985,7 +2433,11 @@ if FarmAutoTab then
                 return
             end
             SkxFarm.State.StatName = SkxFarm.DropdownValue(selected, SkxFarm.State.StatName)
+            SkxFarm.State.StatsRetryAt = 0
             log("farm: stat -> " .. tostring(SkxFarm.State.StatName))
+            if SkxFarm.State.AutoStats then
+                SkxFarm.StatsTick()
+            end
             SkxFarm.RefreshPanels()
         end,
     })
@@ -2109,6 +2561,53 @@ if FarmAutoTab then
             SkxFarm.RefreshPanels()
         end,
     })
+    local codeValues = SkxFarm.CodesValues()
+    UI.CodesDropdown = UI.CodesSection:Dropdown({
+        Title = L("farm_codes_dropdown"),
+        Desc = L("farm_codes_dropdown_desc"),
+        Icon = "list",
+        Values = codeValues,
+        Value = codeValues[1],
+        MenuWidth = 240,
+        Callback = function(selected)
+            if not alive() then
+                return
+            end
+            local v = SkxFarm.DropdownValue(selected, SkxFarm.State.CodesChoice)
+            if v ~= "ALL" then
+                local found = false
+                for _, code in ipairs(FARM_EXP_CODES) do
+                    if code == v then
+                        found = true
+                        break
+                    end
+                end
+                if not found then
+                    v = "ALL"
+                end
+            end
+            if v == SkxFarm.State.CodesChoice then
+                return
+            end
+            SkxFarm.State.CodesChoice = v
+            SkxFarm.State.CodesLastReply = nil
+            log("farm: codes choice -> " .. tostring(v))
+            SkxFarm.RefreshPanels()
+        end,
+    })
+    UI.CodesRedeemBtn = UI.CodesSection:Button({
+        Title = L("farm_codes_redeem_btn"),
+        Desc = L("farm_codes_redeem_btn_desc"),
+        Icon = "gift",
+        Callback = function()
+            if not alive() then
+                return
+            end
+            local ok, err = SkxFarm.RedeemSelected()
+            log(("farm: manual redeem -> %s%s"):format(tostring(ok), err and (" (" .. tostring(err) .. ")") or ""))
+            SkxFarm.RefreshPanels()
+        end,
+    })
     UI.CodesStatus = UI.CodesSection:Paragraph({
         Title = L("farm_codes_status_title"),
         Desc = "",
@@ -2138,6 +2637,7 @@ if FarmAutoTab then
         setEl(UI.MobDropdown, "farm_mob_dropdown", "farm_mob_dropdown_desc")
         setEl(UI.SpeedSlider, "farm_speed_slider", "farm_speed_slider_desc")
         setEl(UI.HoverSlider, "farm_hover_slider", "farm_hover_slider_desc")
+        setEl(UI.NearbyToggle, "farm_nearby_toggle", "farm_nearby_toggle_desc")
         setEl(UI.DumpBtn, "farm_dump_btn", "farm_dump_btn_desc")
         setSection(UI.StatsSection, "farm_stats_section_title")
         setEl(UI.StatsToggle, "farm_stats_toggle", "farm_stats_toggle_desc")
@@ -2152,6 +2652,22 @@ if FarmAutoTab then
         setEl(UI.TeamDropdown, "farm_team_dropdown", "farm_team_dropdown_desc")
         setSection(UI.CodesSection, "farm_codes_section_title")
         setEl(UI.CodesToggle, "farm_codes_toggle", "farm_codes_toggle_desc")
+        setEl(UI.CodesDropdown, "farm_codes_dropdown", "farm_codes_dropdown_desc")
+        setEl(UI.CodesRedeemBtn, "farm_codes_redeem_btn", "farm_codes_redeem_btn_desc")
+        pcall(function()
+            if UI.CodesDropdown and type(UI.CodesDropdown.Refresh) == "function" then
+                local values = SkxFarm.CodesValues()
+                UI.CodesDropdown:Refresh(values)
+                local cur = values[1]
+                for _, v in ipairs(values) do
+                    if v.Value == SkxFarm.State.CodesChoice then
+                        cur = v
+                        break
+                    end
+                end
+                UI.CodesDropdown:Select(cur)
+            end
+        end)
         -- Dropdown option labels ("Auto", mode names) depend on the language: rebuild them.
         pcall(function()
             if UI.ModeDropdown and type(UI.ModeDropdown.Refresh) == "function" then
@@ -2191,6 +2707,12 @@ SKXEvery(1, function()
     end
 end, { Name = "farm_auto_stats" })
 
+SKXEvery(0.25, function()
+    if alive() then
+        SkxFarm.UpdateNearbyMarkers()
+    end
+end, { Name = "farm_nearby_marks" })
+
 SKXEvery(2, function()
     if alive() then
         SkxFarm.AbilitiesTick()
@@ -2212,9 +2734,19 @@ end, { Name = "farm_auto_codes" })
 SKXOnUnload(function()
     SkxFarm.State.Auto = false
     SkxFarm.State.AutoStats = false
+    SkxFarm.State.StatsBusy = false
+    SkxFarm.State.StatsBusyAt = 0
+    SkxFarm.State.StatsRetryAt = 0
     SkxFarm.State.AutoTeam = false
+    SkxFarm.State.TeamBusy = false
     SkxFarm.State.AutoCodes = false
+    SkxFarm.State.CodesRunning = false
+    for id in pairs(SkxFarm.State.AbilityWanted or {}) do
+        SkxFarm.State.AbilityWanted[id] = false
+    end
+    SkxFarm.State.AbilitiesBusy = false
     SkxFarm.Unfloat()
+    SkxFarm.ClearNearbyMarkers()
     if FarmQuestUpdateConn then
         pcall(function()
             FarmQuestUpdateConn:Disconnect()
@@ -2228,6 +2760,9 @@ if env.SKX then
         State = SkxFarm.State,
         UI = SkxFarm.UI,
         LoadQuests = SkxFarm.LoadQuests,
+        NameMatches = SkxFarm.NameMatches,
+        MatchTask = SkxFarm.MatchTask,
+        AllTasksDone = SkxFarm.AllTasksDone,
         PickQuest = SkxFarm.PickQuest,
         Invoke = SkxFarm.Invoke,
         SetAuto = SkxFarm.SetAuto,
@@ -2244,9 +2779,23 @@ if env.SKX then
         Tick = SkxFarm.Tick,
         RefreshPanels = SkxFarm.RefreshPanels,
         StatsTick = SkxFarm.StatsTick,
+        ValueNode = SkxFarm.ValueNode,
+        DataValue = SkxFarm.DataValue,
+        Points = SkxFarm.Points,
+        Level = SkxFarm.Level,
+        Beli = SkxFarm.Beli,
         AbilitiesTick = SkxFarm.AbilitiesTick,
         TeamTick = SkxFarm.TeamTick,
         CodesStep = SkxFarm.CodesStep,
+        CodesStatusText = SkxFarm.CodesStatusText,
+        CodesCandidates = SkxFarm.CodesCandidates,
+        CodesValues = SkxFarm.CodesValues,
+        RedeemCodes = SkxFarm.RedeemCodes,
+        RedeemSelected = SkxFarm.RedeemSelected,
+        NearbyMobs = SkxFarm.NearbyMobs,
+        UpdateNearbyMarkers = SkxFarm.UpdateNearbyMarkers,
+        ClearNearbyMarkers = SkxFarm.ClearNearbyMarkers,
+        NearbyRadius = FARM_NEARBY_RADIUS,
         ClickChooseTeam = SkxFarm.ClickChooseTeam,
         FindQuestGiver = SkxFarm.FindQuestGiver,
         StatusText = SkxFarm.StatusText,
@@ -2255,4 +2804,6 @@ if env.SKX then
         WriteDump = SkxFarm.WriteDump,
         Codes = FARM_EXP_CODES,
     }
+end
+end)()
 end

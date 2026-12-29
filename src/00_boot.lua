@@ -1,11 +1,11 @@
 --[[
     SKX Hub — Blox Fruits
-    v1.1 — stage 8: ESP boxes/tracers, VirtualUser click attack, farm Quests/Mobs modes
+    v1.2 — stage 9: auto stats fix, nearby mob markers, low-HP anti-fall fix, codes dropdown, full unload on close
     Fragment 00_boot: services, lifecycle, logger, utils, scheduler, dump helpers.
 ]]
 
-local SKX_VERSION = "v1.1"
-local SKX_STAGE = 8
+local SKX_VERSION = "v1.2"
+local SKX_STAGE = 9
 local SKX_DUMP_PREFIX = "SKX_diag_"
 local SKX_PLACES = {
     [2753915549] = 1,

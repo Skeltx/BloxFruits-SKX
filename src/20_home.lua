@@ -40,6 +40,25 @@ if env.SKX then
     env.SKX.WindUI = WindUI
 end
 
+-- Closing the WindUI window (X -> confirm) destroys it for good: run the full
+-- unload so every feature (farm, combat, movement, fly, ESP, teleports, fruits,
+-- FPS boost, connections) turns off instead of silently staying active.
+-- Hiding via the toggle key only calls Close(), not Destroy(), so it does NOT
+-- trigger this callback.
+pcall(function()
+    if type(Window.OnDestroy) == "function" then
+        Window:OnDestroy(function()
+            local fn = env.SKXUnload
+            if type(fn) ~= "function" and env.SKX then
+                fn = env.SKX.Unload
+            end
+            if type(fn) == "function" then
+                pcall(fn)
+            end
+        end)
+    end
+end)
+
 local HomeTab = Window:Tab({ Title = L("tab_home"), Icon = "layout-dashboard" })
 local IntroSection = HomeTab:Section({
     Title = L("home_section_title"),

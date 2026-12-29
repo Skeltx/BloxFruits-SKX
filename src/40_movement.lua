@@ -555,16 +555,45 @@ do
     end
 end
 
+local MOVE_ANTIFALL_MIN_HP_FRAC = 0.35
+
 local function MoveAntiFallCheck()
     if not MoveState.AntiFall then
         MoveLastSafeCFrame = nil
         return
     end
     if MoveState.Fly then
+        MoveLastSafeCFrame = nil
         return
     end
     local char, hum, root = MoveGetCharacter()
     if not char or not hum or not root or hum.Health <= 0 then
+        MoveLastSafeCFrame = nil
+        return
+    end
+    -- Never fight the auto farm's hover BodyVelocity: the farm owns the CFrame there.
+    local farmAuto = false
+    pcall(function()
+        local farm = env.SKX and env.SKX.Farm
+        farmAuto = farm ~= nil and farm.State ~= nil and farm.State.Auto == true
+    end)
+    if farmAuto then
+        MoveLastSafeCFrame = nil
+        return
+    end
+    local hasFarmFloat = false
+    pcall(function()
+        hasFarmFloat = root:FindFirstChild("SKX_FarmFloat") ~= nil
+    end)
+    if hasFarmFloat then
+        MoveLastSafeCFrame = nil
+        return
+    end
+    -- Low HP: do not yank the player anywhere ("teleport into the air" complaint);
+    -- let the player move/escape normally and drop the stale safe point.
+    local maxHp = tonumber(hum.MaxHealth) or 100
+    if maxHp > 0 and hum.Health < maxHp * MOVE_ANTIFALL_MIN_HP_FRAC then
+        MoveLastSafeCFrame = nil
         return
     end
     local okPhys, pos, vel = pcall(function()
@@ -582,21 +611,26 @@ local function MoveAntiFallCheck()
     local onGround = okFloor and floorMat ~= nil
         and floorMat ~= Enum.Material.Air and floorMat ~= Enum.Material.Water
     local swimming = okState and state == Enum.HumanoidStateType.Swimming
-    if (onGround and pos.Y > -100) or swimming then
+    -- Only remember a point when actually standing still on ground (or swimming);
+    -- never store a mid-air/knockback CFrame.
+    local steady = math.abs(tonumber(vel.Y) or 0) < 80
+    if (onGround and steady and pos.Y > -100) or swimming then
         MoveLastSafeCFrame = root.CFrame
         return
     end
     if MoveLastSafeCFrame then
         local lastPos = MoveLastSafeCFrame.Position
         local dy = lastPos.Y - pos.Y
-        if dy > 90 or vel.Y < -320 then
-            local target = MoveLastSafeCFrame + Vector3.new(0, 3, 0)
+        -- Restore only when we are actually below the saved grounded point and
+        -- never upward (no restoring into the air).
+        if (dy > 90 or vel.Y < -320) and lastPos.Y > pos.Y then
+            local target = MoveLastSafeCFrame
             pcall(function()
                 root.CFrame = target
                 root.AssemblyLinearVelocity = Vector3.zero
                 root.AssemblyAngularVelocity = Vector3.zero
             end)
-            log("movement: anti-fall returned to last safe position")
+            log("movement: anti-fall returned to last grounded position")
         end
     end
 end
@@ -774,6 +808,10 @@ if env.SKX then
             if not MoveState.AntiFall then
                 MoveLastSafeCFrame = nil
             end
+        end,
+        AntiFallCheck = MoveAntiFallCheck,
+        LastSafeCFrame = function()
+            return MoveLastSafeCFrame
         end,
         SetFlyHook = function(fn)
             FlyGuiRefreshHook = type(fn) == "function" and fn or nil
